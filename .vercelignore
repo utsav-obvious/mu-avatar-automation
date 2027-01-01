@@ -9,3 +9,5 @@ join-test/
 *.wav
 *.mp3
 review-local/
+# Other sessions' worktrees and local settings
+.claude/
