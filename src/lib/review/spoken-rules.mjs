@@ -130,14 +130,6 @@ export function toSpoken(text, spellings) {
             return slotMarker(slots.length - 1);
         });
     }
-    // A name addressed at the end of a sentence ("…family, Jai!", "…aboard, Nitin!", "…family, Hrishikesh —")
-    // keeps its English spelling: in Sets 6–7 reviewers deleted or anglicised the Devanagari there 3 times.
-    out = out.replace(new RegExp(String.raw`, \u0000([\ue000-\uf8ff])\u0001(?=\s*(?:[!.?…—]|\.\.\.|$))`, "g"), (m, c) => {
-        const slot = slots[c.charCodeAt(0) - 0xe000];
-        if (!/[\u0900-\u097F]/.test(slot.spoken) || /\s/.test(slot.term)) return m;
-        used.push(`${slot.term} (English when addressed)`);
-        return `, ${slot.term}`;
-    });
     const withWords = numbersToWords(out);
     if (withWords !== out) used.push("numbers → words");
     out = withWords.replace(SLOT, (_, c) => numbersToWords(slots[c.charCodeAt(0) - 0xe000].spoken));

@@ -143,6 +143,7 @@ export default function ReviewApp({
     const heardTimeRef = useRef<number[]>([]);
     const lastTickRef = useRef<number | null>(null);
     const [audioUnlocked, setAudioUnlocked] = useState<string | null>(null); // approved script allowed to load audio
+    const mainRef = useRef<HTMLElement>(null);
     const pendingDownloadRef = useRef<string | null>(null);
     const reviewer = useSyncExternalStore(subscribeReviewer, readReviewer, () => null); // null until hydrated
     const [nameDraft, setNameDraft] = useState("");
@@ -372,6 +373,7 @@ export default function ReviewApp({
         leavePatch();
         audioRef.current?.pause();
         setActiveScriptId(script.id);
+        mainRef.current?.scrollTo({ top: 0 }); // "Next script" can be clicked at the bottom
         setFixIndex(null);
         setAudio(null);
         setError(null);
@@ -782,6 +784,84 @@ export default function ReviewApp({
 
     const approvedCount = (setId: string) => allScripts.filter(s => s.set_id === setId && statuses[s.id] === "approved").length;
 
+    // Approve / download / next — shown above and below the sentences, so a reviewer who has just listened
+    // to the end doesn't have to scroll back up.
+    const scriptActions = activeScript && (
+        statuses[activeScript.id] === "approved" && unsavedPatch ? (
+            <>
+                <label
+                    className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer"
+                    title="The pauses around the new sentences give or take, then the new take is time-stretched (at most 6%), so the file is exactly as long as the delivered one and nothing after the patch moves."
+                >
+                    <input type="checkbox" checked={keepLength} onChange={e => setKeepLength(e.target.checked)} className="accent-indigo-500" />
+                    Keep original length
+                </label>
+                <Button size="sm" variant="ghost" disabled={patchBusy} onClick={discardPatch} className="text-slate-400">
+                    <X />Discard
+                </Button>
+                <Button
+                    size="sm"
+                    disabled={patchBusy || fixIndex !== null}
+                    onClick={downloadPatched}
+                    title={fixIndex !== null ? "Close the open panel first" : undefined}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                    {patchBusy ? <Loader2 className="animate-spin" /> : <Download />}Download patched (v{(activeScript.patches?.length ?? 0) + 2})
+                </Button>
+            </>
+        ) : statuses[activeScript.id] === "approved" ? (
+            <>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={(!audio && shouldLoad && !error) || storedLoading}
+                    title={audio ? undefined : "Regenerates every sentence (uses ElevenLabs credits)"}
+                    onClick={() => {
+                        if (audio) {
+                            const version = activeScript.patches?.length ? activeScript.patches.length + 1 : undefined;
+                            saveFile(audio.url, downloadName(sets.find(s => s.id === activeScript.set_id), activeScript, version));
+                        } else {
+                            pendingDownloadRef.current = activeScript.id;
+                            setAudioUnlocked(activeScript.id);
+                        }
+                    }}
+                >
+                    {!audio && shouldLoad && !error ? <Loader2 className="animate-spin" /> : <Download />}Download again
+                </Button>
+                <Button size="sm" variant="ghost" disabled={statusBusy} onClick={reopen} className="text-slate-400">
+                    <Undo2 />Reopen
+                </Button>
+                {activeScript.full_listen && (
+                    <Button
+                        size="sm"
+                        disabled={!audio || !allHeard || statusBusy}
+                        onClick={confirmListen}
+                        title={audio && !allHeard ? "Listen to every sentence first" : undefined}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    >
+                        <Headphones />Confirm full listen{audio ? ` (${heardCount}/${shownSentences.length})` : ""}
+                    </Button>
+                )}
+                {nextUnapproved && !activeScript.full_listen && (
+                    <Button size="sm" onClick={() => openScript(nextUnapproved)} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+                        Next script<ArrowRight />
+                    </Button>
+                )}
+            </>
+        ) : (
+            <Button
+                size="sm"
+                disabled={!audio || statusBusy || fixIndex !== null || (listenRequired && !allHeard)}
+                onClick={approve}
+                title={fixIndex !== null ? "Close the open panel first" : listenRequired && !allHeard ? "Listen to every sentence first" : undefined}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+                {statusBusy ? <Loader2 className="animate-spin" /> : <Check />}Approve &amp; download
+                {listenRequired && !allHeard && ` (${heardCount}/${shownSentences.length} heard)`}
+            </Button>
+        )
+    );
+
     return (
         <div className="h-screen flex flex-col bg-slate-950 text-slate-50">
             <header className="shrink-0 border-b border-slate-800">
@@ -848,7 +928,7 @@ export default function ReviewApp({
                     </ul>
                 </aside>
 
-                <main className="flex-1 min-h-0 min-w-0 overflow-y-auto custom-scrollbar">
+                <main ref={mainRef} className="flex-1 min-h-0 min-w-0 overflow-y-auto custom-scrollbar">
                     {!activeScript ? (
                         <div className="h-[60vh] flex items-center justify-center text-slate-500 text-sm px-4 text-center">
                             Pick a script on the left — its audio is generated when you open it.
@@ -860,81 +940,7 @@ export default function ReviewApp({
                                 <StatusBadge status={statuses[activeScript.id]} />
                                 <ScriptTags script={activeScript} />
                                 <span className="text-sm text-slate-500">{activeScript.application_number}</span>
-                                <div className="flex flex-wrap items-center gap-2 ml-auto">
-                                    {statuses[activeScript.id] === "approved" && unsavedPatch ? (
-                                        <>
-                                            <label
-                                                className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer"
-                                                title="The pauses around the new sentences give or take, then the new take is time-stretched (at most 6%), so the file is exactly as long as the delivered one and nothing after the patch moves."
-                                            >
-                                                <input type="checkbox" checked={keepLength} onChange={e => setKeepLength(e.target.checked)} className="accent-indigo-500" />
-                                                Keep original length
-                                            </label>
-                                            <Button size="sm" variant="ghost" disabled={patchBusy} onClick={discardPatch} className="text-slate-400">
-                                                <X />Discard
-                                            </Button>
-                                            <Button
-                                                size="sm"
-                                                disabled={patchBusy || fixIndex !== null}
-                                                onClick={downloadPatched}
-                                                title={fixIndex !== null ? "Close the open panel first" : undefined}
-                                                className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                                            >
-                                                {patchBusy ? <Loader2 className="animate-spin" /> : <Download />}Download patched (v{(activeScript.patches?.length ?? 0) + 2})
-                                            </Button>
-                                        </>
-                                    ) : statuses[activeScript.id] === "approved" ? (
-                                        <>
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                disabled={(!audio && shouldLoad && !error) || storedLoading}
-                                                title={audio ? undefined : "Regenerates every sentence (uses ElevenLabs credits)"}
-                                                onClick={() => {
-                                                    if (audio) {
-                                                        const version = activeScript.patches?.length ? activeScript.patches.length + 1 : undefined;
-                                                        saveFile(audio.url, downloadName(sets.find(s => s.id === activeScript.set_id), activeScript, version));
-                                                    } else {
-                                                        pendingDownloadRef.current = activeScript.id;
-                                                        setAudioUnlocked(activeScript.id);
-                                                    }
-                                                }}
-                                            >
-                                                {!audio && shouldLoad && !error ? <Loader2 className="animate-spin" /> : <Download />}Download again
-                                            </Button>
-                                            <Button size="sm" variant="ghost" disabled={statusBusy} onClick={reopen} className="text-slate-400">
-                                                <Undo2 />Reopen
-                                            </Button>
-                                            {activeScript.full_listen && (
-                                                <Button
-                                                    size="sm"
-                                                    disabled={!audio || !allHeard || statusBusy}
-                                                    onClick={confirmListen}
-                                                    title={audio && !allHeard ? "Listen to every sentence first" : undefined}
-                                                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                                                >
-                                                    <Headphones />Confirm full listen{audio ? ` (${heardCount}/${shownSentences.length})` : ""}
-                                                </Button>
-                                            )}
-                                            {nextUnapproved && !activeScript.full_listen && (
-                                                <Button size="sm" onClick={() => openScript(nextUnapproved)} className="bg-indigo-600 hover:bg-indigo-700 text-white">
-                                                    Next script<ArrowRight />
-                                                </Button>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <Button
-                                            size="sm"
-                                            disabled={!audio || statusBusy || fixIndex !== null || (listenRequired && !allHeard)}
-                                            onClick={approve}
-                                            title={fixIndex !== null ? "Close the open panel first" : listenRequired && !allHeard ? "Listen to every sentence first" : undefined}
-                                            className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                                        >
-                                            {statusBusy ? <Loader2 className="animate-spin" /> : <Check />}Approve &amp; download
-                                            {listenRequired && !allHeard && ` (${heardCount}/${shownSentences.length} heard)`}
-                                        </Button>
-                                    )}
-                                </div>
+                                <div className="flex flex-wrap items-center gap-2 ml-auto">{scriptActions}</div>
                             </div>
 
                             {activeScript.full_listen && (
@@ -1222,6 +1228,8 @@ export default function ReviewApp({
                                     );
                                 })}
                             </ol>
+
+                            <div className="mt-6 pt-5 border-t border-slate-800 flex flex-wrap items-center justify-end gap-2">{scriptActions}</div>
 
                             <p className="text-xs text-slate-600 mt-6 flex items-center gap-1.5">
                                 <CheckCircle2 className="w-3.5 h-3.5" />

@@ -109,7 +109,7 @@ The user's instruction (18 Oct 2026): *see a pattern first; change a rule only i
 |---|---|---|
 | Indian city names → Devanagari | Kv 4× in Set 8; Utsav reversed 3 of 6 in Set 10 (Mumbai 2×, Kolkata) | **Contested → reverted 2027-01-01:** as written, Devanagari as an option |
 | `Hey` → `हे` before a Devanagari name | Kept 110/111 without the outlier, retried 5% | Settled — stays automatic |
-| Addressed name at the end stays English | 3× across Sets 6–7, 2+ reviewers — below 5× | Automatic since Set 8 — keep measuring |
+| Name at the end of a line | Rule removed 1 Jan 2027: now spelled as in the greeting | Measure in Round 2: is the Devanagari name at the end kept or retried? |
 | Saad: `साद` vs `साअद` | `साअद` kept 8×, changed to `साद` 3× (Kv, Utsav); a client found the `saaad` version unclear | Library has `साद`; `साअद` is a chip — watch in Round 2 |
 | Symbiosis: `Sim-bio-sis` vs `सिम्बायोसिस` vs as written | contested: Shashwat `Sim-bio-sis`, then 2× `Sim-bio-sis` → `सिम्बायोसिस`, Kv saved it as written | Library has the last save; leave — chips cover it |
 
@@ -125,7 +125,7 @@ Evidence: `candidate-grid/` (v2: Devanagari 9/9, respellings 5/21) and reviewer 
 | ALL-CAPS brand names | Keep as written; normal case as an option (a reviewer reverted `Alten` → `ALTEN`) | `ALTEN`, option `Alten` |
 | **All numbers** | **English words (automatic)** — in Devanagari-containing sentences the voice reads digits in Hindi | `94.4%` → `ninety-four point four percent`, `10th` → `tenth`, `Class 12th` → `Class twelve`, `Rs. 1000` / `₹50 lakh` → `one thousand rupees` / `fifty lakh rupees`, `3.6x` → `three point six times`, `20+` → `twenty plus` |
 | **Em dash / ellipsis** | **Comma (automatic)**; trailing ellipsis → full stop. They caused 1-second pauses and odd closing tone | `family — see you` → `family, see you`, `soon…` → `soon.` |
-| **Name addressed at the end of a sentence** | **English spelling (automatic)** — reviewers deleted or anglicised the Devanagari there 3× (Sets 6–7) | `…family, जय!` → `…family, Jai!`; greetings and "spoke with" keep Devanagari |
+| **Name addressed at the end of a sentence** | **Same spelling as in the greeting** (since 1 Jan 2027), English as a chip. The Round 1 "English when addressed" rule came from 3 cases (below the bar) and did no better: changed or removed 3 of 7 in English, 3 of 17 in Devanagari. It also made one name sound two ways in one message | `हे अनन्या … Welcome aboard, अनन्या!` |
 | Emoji, spaced en dash | Emoji removed; ` – ` → comma (automatic) | `✨ Welcome…` → `Welcome…` |
 | **Lead-in before a Devanagari name** | "Hey" → `हे` (automatic). **"When you spoke with" stays English** since Round 2, with a Devanagari chip (`kind: "lead-in"`). The Devanagari version was one reviewer's habit, was retried 24% vs 6%, and Kv reverted it 11× | `हे विधि`, `When you spoke with गौरव` |
 | Unusual acronyms | Spaced letters | `KIIT` → `K I I T`, `PSG` → `P S G` |
@@ -156,6 +156,7 @@ When unsure, keep the original as `spoken` and put alternatives in `options` —
 - Set 10 → applied the city rule; interviewer pronouns consistent; no new text rule.
 - Round 2 re-read of all Round 1 data (1 Jan 2027, 2,006 approved sentences) → the main rule above; lead-in back to English; cities back to as-written; 7 broken library entries ignored. No delivered Round 1 script was hit by them (they were saved after those sets were prepared).
 - R2 Set 1 (rows 1–30) → new interviewers Arjun, Harsh, Sainath, Mehjabeen (also Jit, Satish, Raghavshyam later in the sheet). Overrides: Aditya → आदित्य, Nikunj as written. The sheet's "Founder's Message" column works as is.
+- R2 Set 1, first day → the user heard the same name two ways (`हे अनन्या` … `aboard, Ananya!`) → **one spelling per name throughout a script**; the "English when addressed" rule is gone. Ayush, Kritisha and Sidhi were updated in place; Sanskar (approved) and Ananya Gupta (in review) had already been opened.
 - Set 2 client QC on the videos (11 scripts, 7 comments, 2 "No regen") → 3 comments were digits next to Devanagari (`94.6 %` heard as "parent", `97.4 %`, `96.5 %`) — the number-words rule already prevents this. 1 was the em-dash pause. Saad still unclear as `साद` → `साअद`. 3 were the client's own later edits (`DPS`, `BBA`, `IP University`): **acronyms the client writes are read as letters, never expanded**, and confirm the CSV is final before preparing a set. Reviewers had fixed these by hand with respellings (`saaad`, `Anand Nii ke tun`) and glued words (`MatriculationHigher`) — prefer the suggested rule-based text. Reopening those approved scripts regenerated **every** sentence while reviewers only re-checked the fixed one → the full-listen rule; Harsh, Surya, Anshika (re-approved) and Utkarsh, Manaavi, Paavni (in review) were flagged for a full listen.
 
 ## How the app works (where to change things)
