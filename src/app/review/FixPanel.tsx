@@ -183,9 +183,11 @@ export default function FixPanel({
         setSuggesting(true);
         setOptions(null);
         try {
-            setOptions(await suggestSpellings(selected.word, wording));
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Couldn't get suggestions.");
+            const result = await suggestSpellings(selected.word, wording);
+            if ("error" in result) toast.error(result.error);
+            else setOptions(result.options);
+        } catch {
+            toast.error("Couldn't get suggestions — refresh the page and try again.");
         } finally {
             setSuggesting(false);
         }

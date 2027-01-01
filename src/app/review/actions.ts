@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import Anthropic from "@anthropic-ai/sdk";
 import { AUDIO_BUCKET, CLIP_KEY, db, isAuthed, passcodeMatches, sessionToken, SESSION_COOKIE } from "@/lib/review/server";
-import type { ChangeLogEntry, FullListen, PatchRecord, ScriptStatus, Sentence, SpellingOption } from "@/lib/review/types";
+import { FLAG_REASONS, type ChangeLogEntry, type FlagReason, type FullListen, type PatchRecord, type ScriptStatus, type Sentence, type SentenceFlag, type SpellingOption } from "@/lib/review/types";
 
 async function requireAuth() {
     if (!(await isAuthed())) throw new Error("Not signed in.");
@@ -40,13 +40,20 @@ export async function markInReview(scriptId: string): Promise<ScriptStatus> {
     return current.status as ScriptStatus;
 }
 
+const isFlag = (f: unknown): f is SentenceFlag => {
+    const x = f as SentenceFlag;
+    return !!x && Object.hasOwn(FLAG_REASONS, x.reason) && [x.note, x.by, x.at, x.spoken].every(v => typeof v === "string" && v.length <= 5000)
+        && (x.resolved === undefined || (["fixed", "cleared"].includes(x.resolved?.how) && typeof x.resolved.at === "string" && typeof x.resolved.by === "string"));
+};
+
 const isSentence = (s: unknown): s is Sentence => {
     const x = s as Sentence;
     return typeof x?.original === "string" && typeof x.spoken === "string" && x.spoken.trim() !== ""
         && Number.isInteger(x.paragraph) && Number.isInteger(x.seed)
         && (x.prev_context === undefined || typeof x.prev_context === "string")
         && (x.next_context === undefined || typeof x.next_context === "string")
-        && (x.trim_version === undefined || Number.isInteger(x.trim_version));
+        && (x.trim_version === undefined || Number.isInteger(x.trim_version))
+        && (x.flag === undefined || isFlag(x.flag));
 };
 
 export async function saveSentences(scriptId: string, sentences: Sentence[]): Promise<void> {
@@ -59,6 +66,35 @@ export async function saveSentences(scriptId: string, sentences: Sentence[]): Pr
         .update({ sentences, updated_at: new Date().toISOString() })
         .eq("id", scriptId);
     if (error) throw error;
+}
+
+// Flags (or un-flags) one sentence. Works on the saved sentences, not the page's copy, so it can't undo
+// another reviewer's fix; `original` guards against the list having shifted since the page was loaded.
+export async function flagSentence(
+    scriptId: string,
+    index: number,
+    original: string,
+    by: string,
+    input: { reason: FlagReason; note: string } | null // null = clear the open flag
+): Promise<{ flag: SentenceFlag | undefined } | { error: string }> {
+    await requireAuth();
+    if (input && (!Object.hasOwn(FLAG_REASONS, input.reason) || typeof input.note !== "string")) return { error: "Choose a reason first." };
+    if (input?.reason === "other" && !input.note.trim()) return { error: "Add a note saying what's wrong." };
+    const { data, error: readError } = await db().from("scripts").select("sentences").eq("id", scriptId).single();
+    if (readError) throw readError;
+    const sentences = data.sentences as Sentence[];
+    const sentence = Number.isInteger(index) ? sentences[index] : undefined;
+    if (!sentence || sentence.original !== original) return { error: "This script was changed by someone else. Refresh the page and try again." };
+
+    const at = new Date().toISOString(), who = String(by ?? "").slice(0, 100) || "unknown";
+    const flag: SentenceFlag | undefined = input
+        ? { reason: input.reason, note: input.note.trim().slice(0, 500), by: who, at, spoken: sentence.spoken }
+        : sentence.flag && { ...sentence.flag, resolved: sentence.flag.resolved ?? { at, by: who, how: "cleared" } };
+    const { error } = await db().from("scripts")
+        .update({ sentences: sentences.map((s, i) => (i === index ? { ...s, flag } : s)), updated_at: at })
+        .eq("id", scriptId);
+    if (error) throw error;
+    return { flag };
 }
 
 export async function saveLibraryEntry(entry: { term: string; spoken: string; scriptId: string }): Promise<void> {
@@ -98,11 +134,13 @@ const SPELLING_SCHEMA = {
     additionalProperties: false,
 };
 
-export async function suggestSpellings(selected: string, originalSentence: string): Promise<SpellingOption[]> {
+// Problems are returned, not thrown: in production Next.js hides the message of an error thrown by a
+// server action, so reviewers only saw "An error occurred in the Server Components render".
+export async function suggestSpellings(selected: string, originalSentence: string): Promise<{ options: SpellingOption[] } | { error: string }> {
     await requireAuth();
     const apiKey = process.env.CLAUDEAPI_KEY;
-    if (!apiKey) throw new Error("Claude is not configured.");
-    if (!selected.trim() || selected.length > 200) throw new Error("Select a word or name first.");
+    if (!apiKey) return { error: "Ask Claude isn't set up — CLAUDEAPI_KEY is missing. Type the spelling yourself for now." };
+    if (!selected.trim() || selected.length > 200) return { error: "Select a word or name first." };
 
     const client = new Anthropic({ apiKey });
     let response: Anthropic.Beta.BetaMessage;
@@ -132,18 +170,21 @@ Never repeat "${selected}" itself.`,
             }],
         });
     } catch (err) {
-        if (err instanceof Anthropic.RateLimitError) throw new Error("Claude is busy — try again in a moment.");
-        if (err instanceof Anthropic.APIError) throw new Error(`Claude request failed (${err.status ?? "network"}).`);
+        if (err instanceof Anthropic.APIError) console.error("Ask Claude failed:", err.status ?? "network", err.message);
+        if (err instanceof Anthropic.AuthenticationError) return { error: "Ask Claude isn't working — its API key was rejected and needs replacing (CLAUDEAPI_KEY). Type the spelling yourself for now." };
+        if (err instanceof Anthropic.RateLimitError) return { error: "Claude is busy — try again in a moment." };
+        if (err instanceof Anthropic.APIError) return { error: `Claude request failed (${err.status ?? "network"}).` };
         throw err;
     }
 
-    if (response.stop_reason === "refusal") throw new Error("Claude declined this request — edit the text directly.");
+    if (response.stop_reason === "refusal") return { error: "Claude declined this request — edit the text directly." };
     const text = response.content.find(b => b.type === "text")?.text ?? "{}";
     const parsed = JSON.parse(text) as { options?: SpellingOption[] };
-    return (parsed.options ?? [])
+    const options = (parsed.options ?? [])
         .filter(o => o.text.trim() && o.text.trim() !== selected.trim())
         .map(o => ({ text: o.text.trim(), label: o.label }))
         .slice(0, 5);
+    return { options };
 }
 
 // Approve (or reopen) a script. Approving records the time and ends any full-listen requirement;

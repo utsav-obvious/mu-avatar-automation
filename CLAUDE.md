@@ -88,6 +88,7 @@ Input: the set's CSV with a `comment` column (client QC on the videos) and "No r
 - **Only the approved text is a preference.** Attempts on the way there are re-rolls; 127 of 376 kept fixes had identical text.
 - **Count what was left alone.** "18 fixes" means nothing without the sentences where the default survived. `outcomes.mjs` gives kept/seen.
 - **Judge per reviewer, and set outliers aside.** `outcomes.mjs` marks them `*`; their edits never make or break a rule.
+- **Read the flags first.** A flagged sentence is one a reviewer gave up on, with a reason and often a note on how it should sound. `outcomes.mjs` lists them at the top with the number of takes tried.
 - **Retries matter as much as edits:** a default that is kept but retried often is still a bad default.
 - **Never copy workarounds:** glued words (`वेनयूस्पोकविद`, `LawUniversity`), a space before a comma, half-Latin words (`jinदल`).
 - **A library save is one person's click, not a rule.** Round 1 saved 7 entries that delete or swap words (`BMS → जै`, `Jindal Global → जिन्दल`); `isBrokenEntry()` now blocks them.
@@ -168,6 +169,7 @@ When unsure, keep the original as `spoken` and put alternatives in `options` —
 | Fix / Edit panel, prepared chips, "Ask Claude", Edit-mode `toSpoken` | `src/app/review/FixPanel.tsx` |
 | Screen, approve/download/reopen, delete+undo, change logging, reviewer name | `src/app/review/ReviewApp.tsx` — Approve & download prepares the next unapproved script (the one "Next script" opens); `PREFETCH_NEXT_SCRIPT` (prepare on every open) stays off on purpose |
 | Server actions (save sentences, library, status, suggestions, logs) | `src/app/review/actions.ts` — "Ask Claude" uses `claude-opus-5-5`, low effort, `CLAUDEAPI_KEY` |
+| Flag form / note · guided tour for new reviewers (steps point at `data-guide="…"` elements; it never opens a script, which would cost credits) | `src/app/review/SentenceFlag.tsx` · `src/app/review/Guide.tsx` — update the guide's text when a button changes |
 | Passcode + Supabase client | `src/lib/review/server.ts` |
 | **Local mode** — one-off scripts (promos) without Supabase: data in `review-local/` (git/vercel-ignored), no passcode, never in production | `src/lib/review/local-db.mjs`; `REVIEW_LOCAL=1 node review-tool/cli/prepare-set.mjs <spec> --upload`, then `npm run dev:local -- -p 3100` → `/review` |
 | Text rules — names, numbers → words, Devanagari lead-ins (**one file, used by set prep and Edit mode**) | `src/lib/review/spoken-rules.mjs` |
@@ -184,7 +186,9 @@ Design invariants — keep them:
 - A fix to an **approved** script is a **patch**: only that sentence is regenerated and spliced into the delivered audio (stored clips or the uploaded WAV — every other sample stays identical), nothing is saved until *Download patched (vN)*, then the script stays `approved` with a `patches` record. *Reopen* still moves it back to `in_review`.
 - Approved scripts never generate audio on open — they load stored clips, or the reviewer uploads the delivered WAV.
 - **Full-listen rule:** reopening an approved script *without* stored clips regenerates every sentence, so any of them may now differ from what was delivered (reviewers in Set 2 assumed only the fixed sentence changes). Such scripts carry `scripts.full_listen`: a red box, no jumping or seeking past the furthest point actually played, and Approve (or *Confirm full listen* on an approved script) unlocks only when every sentence has been heard (≥ 90 % played; a replaced sentence must be heard again). Set automatically on reopen; for older cases use `review-tool/cli/full-listen.mjs`. Patch mode doesn't need it — untouched sentences are byte-identical.
-- Every reviewer action is appended to `sentence_changes` (never updated).
+- **Flags** live on the sentence (`sentences[i].flag`, no schema change): reason, note, who, when, the text being sent, and how it was resolved (`fixed` = a new take was kept, `cleared` = fine as is). Resolved flags stay as a record. An open flag blocks Approve; *Next script* skips flagged scripts until only those are left. Flagging goes through `flagSentence()`, which edits the saved sentences, never the page's copy, and doesn't touch audio keys. Flags are not in `sentence_changes`.
+- Every reviewer action except flags is appended to `sentence_changes` (never updated).
+- A server action's thrown message is hidden in production — **return** `{ error }` when reviewers need to read it (see `suggestSpellings`).
 
 ## Deploying app changes
 

@@ -54,6 +54,18 @@ for (const r of log) {
 }
 const reviewerOf = script => [...(people.get(script) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "unlogged";
 
+// ---- flags ---- (in the app: a reviewer couldn't fix the sentence). Read these first: they are the words
+// our defaults can't handle. The note says what it should sound like; takes = how hard they tried.
+const flags = scripts.flatMap(s => s.sentences.flatMap((x, i) => (x.flag ? [{ set: setName.get(s.set_id), app: s.application_number, i, x }] : [])));
+if (flags.length) {
+    console.log(`\n== Flagged sentences (${flags.filter(f => !f.x.flag.resolved).length} open, ${flags.filter(f => f.x.flag.resolved).length} sorted) ==`);
+    for (const { set, app, i, x } of flags) {
+        const f = x.flag, n = takes.get(`${set}|${app}|${x.original}`) ?? 0;
+        console.log(`\n  ${set} · ${app} · #${i + 1} · ${f.reason}${f.note ? ` — ${f.note}` : ""}   [${f.by}, ${n} takes, ${f.resolved ? `${f.resolved.how} by ${f.resolved.by}` : "OPEN"}]`);
+        console.log(`     flagged as: ${f.spoken}${x.spoken !== f.spoken ? `\n     now:        ${x.spoken}` : ""}`);
+    }
+}
+
 // One record per approved sentence: prepared text, approved text (null = deleted or reworded), takes.
 const sentences = [];
 for (const file of fs.readdirSync(SETS).filter(f => f.endsWith(".prepared.json"))) {

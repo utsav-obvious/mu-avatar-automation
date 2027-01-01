@@ -12,6 +12,26 @@ export interface Sentence {
     // How this sentence was trimmed in the delivered file (audio.ts TRIM_VERSION); absent = 1, before
     // hiss detection. Stamped at approval and on a patched sentence, so stored clips rebuild it exactly.
     trim_version?: number;
+    flag?: SentenceFlag;
+}
+
+// A reviewer couldn't fix this sentence. Open flags block approval; resolved ones are kept as a record of
+// what the voice struggles with (review-tool/cli/outcomes.mjs).
+export const FLAG_REASONS = {
+    name: "Tried several times, a name still sounds wrong",
+    word: "Tried several times, another word still sounds wrong",
+    sound: "Words are right, but it sounds off (cut off, odd pause or tone)",
+    other: "Something else",
+} as const;
+export type FlagReason = keyof typeof FLAG_REASONS;
+
+export interface SentenceFlag {
+    reason: FlagReason;
+    note: string;
+    by: string;
+    at: string;
+    spoken: string; // what was being sent when it was flagged
+    resolved?: { at: string; by: string; how: "fixed" | "cleared" };
 }
 
 export interface LibraryEntry {

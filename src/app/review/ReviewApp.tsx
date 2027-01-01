@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertCircle, ArrowRight, Check, CheckCircle2, ChevronDown, ChevronUp, CircleDot, Download, FileAudio, Headphones, Loader2, MessageSquare, Pause, Pencil, Play, RotateCcw, Trash2, Type, Undo2, Wand2, X } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, CheckCircle2, ChevronDown, ChevronUp, CircleDot, CircleHelp, Download, FileAudio, Flag, Headphones, Loader2, MessageSquare, Pause, Pencil, Play, RotateCcw, Trash2, Type, Undo2, Wand2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { ChangeLogEntry, LibraryEntry, ReviewScript, ReviewSet, ScriptStatus, Sentence } from "@/lib/review/types";
-import { confirmFullListen, logChanges, markInReview, saveLibraryEntry, savePatch, saveSentences, setScriptStatus, setStoredClips } from "./actions";
+import type { ChangeLogEntry, FlagReason, LibraryEntry, ReviewScript, ReviewSet, ScriptStatus, Sentence } from "@/lib/review/types";
+import { confirmFullListen, flagSentence, logChanges, markInReview, saveLibraryEntry, savePatch, saveSentences, setScriptStatus, setStoredClips } from "./actions";
 import { audioFromDelivered, AuthError, fitToOriginal, hasStoredAudio, isLoaded, loadScriptAudio, loadStoredAudio, parseWav, requestsFor, storeClips, TRIM_VERSION, withFreshUrl, type ScriptAudio } from "./audio";
 import FixPanel, { type TakeInfo } from "./FixPanel";
+import Guide, { guideSeen } from "./Guide";
+import { FlagForm, FlagNote, flagText } from "./SentenceFlag";
 import TryPronunciation from "./TryPronunciation";
 
 const SPEEDS = [1, 1.25, 1.5];
@@ -40,11 +42,17 @@ function feedbackState(script: ReviewScript): "open" | "no_regen" | "done" | nul
     return (script.patches ?? []).some(p => p.at > f.imported_at) ? "done" : "open";
 }
 
+// Sentences flagged and not yet sorted, as [index, flag] pairs.
+const openFlags = (script: ReviewScript) =>
+    script.sentences.flatMap((s, i) => (s.flag && !s.flag.resolved ? [{ index: i, flag: s.flag }] : []));
+
 function ScriptTags({ script }: { script: ReviewScript }) {
     const feedback = feedbackState(script);
     const patches = script.patches?.length ?? 0;
+    const flags = openFlags(script).length;
     return (
         <>
+            {flags > 0 && <span className="text-[11px] px-2 py-0.5 rounded-full border bg-orange-500/10 text-orange-300 border-orange-500/30 inline-flex items-center gap-1"><Flag className="w-3 h-3" />{flags} flagged</span>}
             {feedback === "open" && <span className="text-[11px] px-2 py-0.5 rounded-full border bg-amber-500/10 text-amber-300 border-amber-500/30">Client feedback</span>}
             {feedback === "no_regen" && <span className="text-[11px] px-2 py-0.5 rounded-full border bg-slate-800 text-slate-400 border-slate-700">Feedback · no regen</span>}
             {patches > 0 && <span className="text-[11px] px-2 py-0.5 rounded-full border bg-indigo-500/10 text-indigo-300 border-indigo-500/30">Patched v{patches + 1}</span>}
@@ -130,6 +138,9 @@ export default function ReviewApp({
     const [fixIndex, setFixIndex] = useState<number | null>(null);
     const [fixMode, setFixMode] = useState<"fix" | "edit">("fix");
     const [fixPrefill, setFixPrefill] = useState<{ original: string; spoken: string } | null>(null);
+    const [flagIndex, setFlagIndex] = useState<number | null>(null); // sentence whose flag form is open
+    const [onlyFlagged, setOnlyFlagged] = useState(false);
+    const [guideOpen, setGuideOpen] = useState(false);
     const [patch, setPatch] = useState<PatchState | null>(null);
     const [keepLength, setKeepLength] = useState(false);
     const [patchBusy, setPatchBusy] = useState(false);
@@ -163,6 +174,7 @@ export default function ReviewApp({
     const autoplayTimerRef = useRef<number | null>(null);
     const [startingSoon, setStartingSoon] = useState(false);
     const resumeAtRef = useRef<number | null>(null); // sentence to seek to once rebuilt audio loads
+    const focusRef = useRef<number | null>(null); // sentence to scroll to once the opened script is shown
 
     const allScripts = useMemo(
         () => scripts.map(s => (overrides[s.id] ? { ...s, ...overrides[s.id] } : s)),
@@ -367,13 +379,17 @@ export default function ReviewApp({
     }, []);
     useEffect(() => cancelAutoplay, [cancelAutoplay]);
 
-    const openScript = (script: ReviewScript) => {
+    // `focus`: go straight to this sentence (a flagged one) instead of the start.
+    const openScript = (script: ReviewScript, focus: number | null = null) => {
         if (script.id === activeScriptId || !confirmLeavePatch()) return;
         cancelAutoplay();
         leavePatch();
         audioRef.current?.pause();
         setActiveScriptId(script.id);
         mainRef.current?.scrollTo({ top: 0 }); // "Next script" can be clicked at the bottom
+        focusRef.current = focus;
+        resumeAtRef.current = script.full_listen ? null : focus; // a full listen always starts at the beginning
+        setFlagIndex(null);
         setFixIndex(null);
         setAudio(null);
         setError(null);
@@ -388,12 +404,19 @@ export default function ReviewApp({
         }
     };
 
+    useEffect(() => {
+        if (focusRef.current === null) return;
+        sentenceRefs.current[focusRef.current]?.scrollIntoView({ block: "center" });
+        focusRef.current = null;
+    }, [activeScriptId]);
+
     const openSet = (setId: string) => {
         if (setId === activeSetId || !confirmLeavePatch()) return;
         cancelAutoplay();
         leavePatch();
         audioRef.current?.pause();
         setActiveSetId(setId);
+        setFlagIndex(null);
         setActiveScriptId(undefined);
         setAudioUnlocked(null);
         setFixIndex(null);
@@ -441,6 +464,7 @@ export default function ReviewApp({
             return;
         }
         audioRef.current?.pause();
+        setFlagIndex(null);
         setFixIndex(i);
         setFixMode(mode);
         setFixPrefill(prefill);
@@ -461,6 +485,7 @@ export default function ReviewApp({
         }
         resumeAtRef.current = opts.resumeAt;
         override(script.id, { sentences });
+        setFlagIndex(null);
         setFixIndex(null);
         const undo = opts.undo;
         toast.success(opts.message, undo && {
@@ -512,10 +537,15 @@ export default function ReviewApp({
         }]);
     };
 
-    const keepFix = async (sentences: Sentence[], entry: LibraryEntry | null, take: TakeInfo, preview: ScriptAudio) => {
+    const keepFix = async (fixed: Sentence[], entry: LibraryEntry | null, take: TakeInfo, preview: ScriptAudio) => {
         if (!activeScript || fixIndex === null) return;
         const message = fixMode === "edit" ? "Sentence updated" : "Fix saved";
         const index = fixIndex;
+        // Keeping a fix settles the sentence's flag; the flag stays on record.
+        const flag = shownSentences[index]?.flag;
+        const sentences = flag ? fixed.map((s, i) => (i === index
+            ? { ...s, flag: { ...flag, resolved: flag.resolved ?? { at: new Date().toISOString(), by: reviewer || "unknown", how: "fixed" as const } } }
+            : s)) : fixed;
         let saved: boolean;
         if (patching && patch) {
             // Patch: replace just this sentence in the delivered audio; saved when the patched WAV is downloaded.
@@ -559,6 +589,40 @@ export default function ReviewApp({
             }
         }
     };
+
+    const setFlag = async (i: number, input: { reason: FlagReason; note: string } | null) => {
+        if (!activeScript) return;
+        const script = activeScript;
+        try {
+            const result = await flagSentence(script.id, i, script.sentences[i].original, reviewer || "unknown", input);
+            if ("error" in result) {
+                toast.error(result.error);
+                return;
+            }
+            // The audio is keyed on the spoken text, so this doesn't regenerate or restart anything.
+            const apply = (list: Sentence[]) => list.map((s, k) => (k === i ? { ...s, flag: result.flag } : s));
+            override(script.id, { sentences: apply(script.sentences) });
+            setPatch(p => (p?.scriptId === script.id ? { ...p, sentences: apply(p.sentences) } : p));
+            setFlagIndex(null);
+            toast.success(input ? `Sentence ${i + 1} flagged — carry on with the rest` : `Flag cleared on sentence ${i + 1}`);
+        } catch {
+            toast.error("Couldn't save the flag — try again.");
+        }
+    };
+
+    const openFlagged = (script: ReviewScript, i: number) => {
+        if (script.id !== activeScriptId) return openScript(script, i);
+        sentenceRefs.current[i]?.scrollIntoView({ block: "center", behavior: "smooth" });
+        playSentence(i);
+    };
+
+    const startGuide = () => {
+        cancelAutoplay();
+        autoplayRef.current = false;
+        audioRef.current?.pause();
+        setGuideOpen(true);
+    };
+    const closeGuide = useCallback(() => setGuideOpen(false), []);
 
     // Neighbours keep the context their audio was generated with, so nothing is regenerated.
     const deleteSentence = async (i: number) => {
@@ -605,10 +669,14 @@ export default function ReviewApp({
 
     const [statusBusy, setStatusBusy] = useState(false);
 
-    const nextUnapproved = activeScript
+    // Flagged scripts come last: they wait for someone to check them.
+    const upcoming = activeScript
         ? setScripts.slice(setScripts.indexOf(activeScript) + 1).concat(setScripts.slice(0, setScripts.indexOf(activeScript)))
-            .find(s => statuses[s.id] !== "approved")
-        : undefined;
+            .filter(s => statuses[s.id] !== "approved")
+        : [];
+    const nextUnapproved = upcoming.find(s => !openFlags(s).length) ?? upcoming[0];
+    const activeFlags = activeScript ? openFlags(activeScript) : [];
+    const flaggedScripts = setScripts.filter(s => openFlags(s).length > 0);
 
     const approve = async () => {
         if (!activeScript || !audio) return;
@@ -623,7 +691,8 @@ export default function ReviewApp({
             logChange(script, [{ action: "approve", sentence_index: null }]);
             setPatch({ scriptId: script.id, base: approvedAudio, sentences: script.sentences, changed: [] });
             // Prepare the script "Next script" opens, so it plays as soon as the reviewer gets there.
-            const next = nextUnapproved;
+            // Not a flagged one: that waits for a check, perhaps by someone else.
+            const next = nextUnapproved && !openFlags(nextUnapproved).length ? nextUnapproved : undefined;
             if (next && !isLoaded(next)) {
                 loadScriptAudio(next)
                     .then(() => setReady(prev => new Set(prev).add(next.id)))
@@ -784,6 +853,16 @@ export default function ReviewApp({
 
     const approvedCount = (setId: string) => allScripts.filter(s => s.set_id === setId && statuses[s.id] === "approved").length;
 
+    const nextButton = nextUnapproved && (
+        <Button
+            size="sm"
+            onClick={() => openScript(nextUnapproved, openFlags(nextUnapproved)[0]?.index ?? null)}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white"
+        >
+            {openFlags(nextUnapproved).length ? "Next flagged script" : "Next script"}<ArrowRight />
+        </Button>
+    );
+
     // Approve / download / next — shown above and below the sentences, so a reviewer who has just listened
     // to the end doesn't have to scroll back up.
     const scriptActions = activeScript && (
@@ -842,11 +921,12 @@ export default function ReviewApp({
                         <Headphones />Confirm full listen{audio ? ` (${heardCount}/${shownSentences.length})` : ""}
                     </Button>
                 )}
-                {nextUnapproved && !activeScript.full_listen && (
-                    <Button size="sm" onClick={() => openScript(nextUnapproved)} className="bg-indigo-600 hover:bg-indigo-700 text-white">
-                        Next script<ArrowRight />
-                    </Button>
-                )}
+                {!activeScript.full_listen && nextButton}
+            </>
+        ) : activeFlags.length > 0 ? (
+            <>
+                <span className="text-xs text-orange-300">Sort the flagged sentence{activeFlags.length > 1 ? "s" : ""} to approve</span>
+                {nextButton}
             </>
         ) : (
             <Button
@@ -868,17 +948,20 @@ export default function ReviewApp({
                 <div className="px-4 lg:px-6 pt-4 flex items-baseline gap-3">
                     <h1 className="text-lg font-semibold">Script Review</h1>
                     <span className="text-sm text-slate-500">Founder-message audio · ElevenLabs Multilingual v2</span>
+                    <Button data-guide="guide-button" size="sm" variant="outline" onClick={startGuide} className="ml-auto self-center">
+                        <CircleHelp />Guide
+                    </Button>
                     {reviewer && (
-                        <span className="ml-auto text-sm text-slate-500">
+                        <span className="text-sm text-slate-500">
                             Reviewing as <span className="text-slate-300">{reviewer}</span>
                             <button onClick={() => { setNameDraft(reviewer); writeReviewer(""); }} className="ml-2 text-indigo-400 hover:text-indigo-300">change</button>
                         </span>
                     )}
                 </div>
-                <div className="px-4 lg:px-6 mt-3">
+                <div data-guide="try" className="px-4 lg:px-6 mt-3 w-fit max-w-full">
                     <TryPronunciation pauseMain={() => audioRef.current?.pause()} onAuthError={handleAuthError} />
                 </div>
-                <nav className="px-4 lg:px-6 flex gap-1 overflow-x-auto mt-3" aria-label="Sets">
+                <nav data-guide="sets" className="px-4 lg:px-6 flex gap-1 overflow-x-auto mt-3" aria-label="Sets">
                     {sets.map(set => {
                         const total = allScripts.filter(s => s.set_id === set.id).length;
                         const active = set.id === activeSetId;
@@ -898,21 +981,36 @@ export default function ReviewApp({
             </header>
 
             <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-                <aside className="shrink-0 max-h-56 lg:max-h-none lg:w-[300px] overflow-y-auto custom-scrollbar border-b lg:border-b-0 lg:border-r border-slate-800">
+                <aside data-guide="scripts" className="shrink-0 max-h-56 lg:max-h-none lg:w-[300px] overflow-y-auto custom-scrollbar border-b lg:border-b-0 lg:border-r border-slate-800">
+                    <div data-guide="flag-filter" className="flex gap-1 m-2 mb-0 p-1 rounded-lg bg-slate-900 text-xs" role="group" aria-label="Show">
+                        {([[false, "All", setScripts.length], [true, "Flagged", flaggedScripts.length]] as const).map(([value, label, count]) => (
+                            <button
+                                key={label}
+                                onClick={() => setOnlyFlagged(value)}
+                                aria-pressed={onlyFlagged === value}
+                                className={`flex-1 flex items-center justify-center gap-1.5 rounded-md py-1.5 ${onlyFlagged === value ? "bg-slate-700 text-white" : "text-slate-400 hover:text-slate-200"}`}
+                            >
+                                {value && <Flag className={`w-3 h-3 ${count ? "text-orange-300" : ""}`} />}{label} <span className="text-slate-500">{count}</span>
+                            </button>
+                        ))}
+                    </div>
+                    {onlyFlagged && flaggedScripts.length === 0 && (
+                        <p className="p-4 text-sm text-slate-500 text-center">Nothing is flagged in this set.</p>
+                    )}
                     <ul className="p-2 space-y-1">
-                        {setScripts.map(script => {
+                        {(onlyFlagged ? flaggedScripts : setScripts).map(script => {
                             const active = script.id === activeScriptId;
                             return (
                                 <li key={script.id}>
                                     <button
-                                        onClick={() => openScript(script)}
+                                        onClick={() => openScript(script, onlyFlagged ? openFlags(script)[0]?.index ?? null : null)}
                                         className={`w-full text-left rounded-lg px-3 py-2.5 transition-colors ${active ? "bg-indigo-500/15 ring-1 ring-indigo-500/40" : "hover:bg-slate-900"}`}
                                     >
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="font-medium truncate">{script.student_name}</span>
                                             <StatusBadge status={statuses[script.id]} />
                                         </div>
-                                        {(script.feedback || (script.patches?.length ?? 0) > 0) && (
+                                        {(script.feedback || (script.patches?.length ?? 0) > 0 || openFlags(script).length > 0) && (
                                             <div className="flex flex-wrap justify-end gap-1 mt-1"><ScriptTags script={script} /></div>
                                         )}
                                         <div className="flex items-center justify-between text-xs text-slate-500 mt-0.5">
@@ -922,6 +1020,16 @@ export default function ReviewApp({
                                             )}
                                         </div>
                                     </button>
+                                    {onlyFlagged && openFlags(script).map(({ index, flag }) => (
+                                        <button
+                                            key={index}
+                                            onClick={() => openFlagged(script, index)}
+                                            className="w-full text-left text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-900 rounded-md pl-4 pr-3 py-1.5"
+                                        >
+                                            <span className="text-orange-300 mr-1.5">#{index + 1}</span>{flagText(flag)}
+                                            <span className="text-slate-600"> · {flag.by}</span>
+                                        </button>
+                                    ))}
                                 </li>
                             );
                         })}
@@ -940,7 +1048,7 @@ export default function ReviewApp({
                                 <StatusBadge status={statuses[activeScript.id]} />
                                 <ScriptTags script={activeScript} />
                                 <span className="text-sm text-slate-500">{activeScript.application_number}</span>
-                                <div className="flex flex-wrap items-center gap-2 ml-auto">{scriptActions}</div>
+                                <div data-guide="script-actions" className="flex flex-wrap items-center gap-2 ml-auto">{scriptActions}</div>
                             </div>
 
                             {activeScript.full_listen && (
@@ -1014,7 +1122,7 @@ export default function ReviewApp({
                             })()}
 
                             {/* Player */}
-                            <div className="sticky top-3 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl p-4 mb-6">
+                            <div data-guide="player" className="sticky top-3 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl p-4 mb-6">
                                 {error ? (
                                     <div className="flex items-center gap-3 text-red-400 text-sm">
                                         <AlertCircle className="w-5 h-5 shrink-0" />
@@ -1150,7 +1258,7 @@ export default function ReviewApp({
                                     const wasHeard = listenRequired && heard.has(i);
                                     return (
                                         <li key={i} className={newParagraph ? "pt-4" : ""}>
-                                            <div className={`group flex items-start rounded-xl border-l-2 transition-colors ${current ? "bg-indigo-500/10 border-indigo-400" : "border-transparent hover:bg-slate-900"}`}>
+                                            <div data-guide={i === 0 ? "sentence" : undefined} className={`group flex items-start rounded-xl border-l-2 transition-colors ${current ? "bg-indigo-500/10 border-indigo-400" : "border-transparent hover:bg-slate-900"}`}>
                                                 <button
                                                     ref={el => { sentenceRefs.current[i] = el; }}
                                                     onClick={() => playSentence(i)}
@@ -1173,7 +1281,7 @@ export default function ReviewApp({
                                                         </div>
                                                     </div>
                                                 </button>
-                                                <div className={`flex items-center gap-0.5 mt-2 mr-2 shrink-0 ${fixIndex === i || current ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`}>
+                                                <div data-guide={i === 0 ? "sentence-actions" : undefined} className={`flex items-center gap-0.5 mt-2 mr-2 shrink-0 ${fixIndex === i || flagIndex === i || current || (guideOpen && i === 0) ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`}>
                                                     <Button
                                                         size="sm"
                                                         variant="ghost"
@@ -1206,8 +1314,34 @@ export default function ReviewApp({
                                                     >
                                                         <Trash2 />
                                                     </Button>
+                                                    {!approved && !(sentence.flag && !sentence.flag.resolved) && (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            disabled={locked}
+                                                            onClick={() => {
+                                                                audioRef.current?.pause();
+                                                                setFixIndex(null);
+                                                                setFlagIndex(flagIndex === i ? null : i);
+                                                            }}
+                                                            className="text-slate-400 hover:text-orange-300"
+                                                            title="Can't fix it? Flag it for someone to check"
+                                                        >
+                                                            <Flag />Flag
+                                                        </Button>
+                                                    )}
                                                 </div>
                                             </div>
+                                            {sentence.flag && !sentence.flag.resolved && (
+                                                <FlagNote flag={sentence.flag} onClear={() => setFlag(i, null)} />
+                                            )}
+                                            {flagIndex === i && (
+                                                <FlagForm
+                                                    key={`${activeScript.id}-${i}`}
+                                                    onSave={(reason, note) => setFlag(i, { reason, note })}
+                                                    onCancel={() => setFlagIndex(null)}
+                                                />
+                                            )}
                                             {fixIndex === i && audio && (
                                                 <FixPanel
                                                     key={`${activeScript.id}-${i}-${fixMode}-${fixPrefill?.spoken ?? ""}`}
@@ -1243,7 +1377,7 @@ export default function ReviewApp({
             {reviewer === "" && (
                 <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
                     <form
-                        onSubmit={e => { e.preventDefault(); if (nameDraft.trim()) writeReviewer(nameDraft.trim()); }}
+                        onSubmit={e => { e.preventDefault(); if (!nameDraft.trim()) return; writeReviewer(nameDraft.trim()); if (!guideSeen()) startGuide(); }}
                         className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4"
                     >
                         <div>
@@ -1264,6 +1398,8 @@ export default function ReviewApp({
                     </form>
                 </div>
             )}
+
+            {guideOpen && <Guide onClose={closeGuide} />}
 
             <audio
                 ref={audioRef}
