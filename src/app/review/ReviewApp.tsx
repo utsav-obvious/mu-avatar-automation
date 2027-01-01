@@ -60,6 +60,22 @@ function ScriptTags({ script }: { script: ReviewScript }) {
     );
 }
 
+interface SetTab { key: string; label: string; sets: { set: ReviewSet; label: string }[] }
+
+// One top tab per person: "R2 SH 1 of 5" … "R2 SH 5 of 5" share the tab "SH", with Set 1 … Set 5 in a
+// second row. A set with any other name is a tab of its own.
+function groupSets(sets: ReviewSet[]): SetTab[] {
+    const tabs = new Map<string, SetTab>();
+    for (const set of sets) {
+        const part = set.name.match(/^(.*\S)\s+(\d+) of \d+$/);
+        const key = part ? part[1] : set.id;
+        const tab = tabs.get(key) ?? { key, label: part ? part[1].replace(/^R\d+\s+/, "") : set.name, sets: [] };
+        tab.sets.push({ set, label: part ? `Set ${part[2]}` : set.name });
+        tabs.set(key, tab);
+    }
+    return [...tabs.values()];
+}
+
 // e.g. "C8-R1-Set1_MUSB-C8-71478_Utkarsh-Verma.wav", patched: "…_Utkarsh-Verma_v2.wav"
 function downloadName(set: ReviewSet | undefined, script: ReviewScript, version?: number): string {
     const slug = (s: string) => s.normalize("NFKD").replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "");
@@ -181,6 +197,8 @@ export default function ReviewApp({
         [scripts, overrides]
     );
     const setScripts = useMemo(() => allScripts.filter(s => s.set_id === activeSetId), [allScripts, activeSetId]);
+    const setTabs = useMemo(() => groupSets(sets), [sets]);
+    const activeTab = setTabs.find(tab => tab.sets.some(({ set }) => set.id === activeSetId));
     const activeScript = allScripts.find(s => s.id === activeScriptId);
     const override = (id: string, values: Partial<ReviewScript>) =>
         setOverrides(prev => ({ ...prev, [id]: { ...prev[id], ...values } }));
@@ -851,7 +869,17 @@ export default function ReviewApp({
         return () => window.removeEventListener("keydown", onKey);
     }, [togglePlay, playSentence, openFix, currentIdx]);
 
-    const approvedCount = (setId: string) => allScripts.filter(s => s.set_id === setId && statuses[s.id] === "approved").length;
+    const setProgressOf = (items: SetTab["sets"]) => {
+        const ids = new Set(items.map(({ set }) => set.id));
+        const inSets = allScripts.filter(s => ids.has(s.set_id));
+        return { done: inSets.filter(s => statuses[s.id] === "approved").length, total: inSets.length };
+    };
+    const isFinished = ({ done, total }: { done: number; total: number }) => total > 0 && done === total;
+    // A person's tab opens on their first unfinished set.
+    const openTab = (tab: SetTab) => {
+        if (tab.key === activeTab?.key) return;
+        openSet((tab.sets.find(item => !isFinished(setProgressOf([item]))) ?? tab.sets[0]).set.id);
+    };
 
     const nextButton = nextUnapproved && (
         <Button
@@ -961,22 +989,46 @@ export default function ReviewApp({
                 <div data-guide="try" className="px-4 lg:px-6 mt-3 w-fit max-w-full">
                     <TryPronunciation pauseMain={() => audioRef.current?.pause()} onAuthError={handleAuthError} />
                 </div>
-                <nav data-guide="sets" className="px-4 lg:px-6 flex gap-1 overflow-x-auto mt-3" aria-label="Sets">
-                    {sets.map(set => {
-                        const total = allScripts.filter(s => s.set_id === set.id).length;
-                        const active = set.id === activeSetId;
-                        return (
-                            <button
-                                key={set.id}
-                                onClick={() => openSet(set.id)}
-                                className={`shrink-0 px-4 py-2.5 text-sm border-b-2 transition-colors ${active ? "border-indigo-400 text-white" : "border-transparent text-slate-400 hover:text-slate-200"}`}
-                            >
-                                {set.name}
-                                <span className="ml-2 text-xs text-slate-500">{approvedCount(set.id)}/{total}</span>
-                            </button>
-                        );
-                    })}
-                    {sets.length === 0 && <span className="py-2.5 text-sm text-slate-500">No sets uploaded yet.</span>}
+                <nav data-guide="sets" className="mt-3" aria-label="Sets">
+                    <div className="px-4 lg:px-6 flex gap-1 overflow-x-auto">
+                        {setTabs.map(tab => {
+                            const active = tab.key === activeTab?.key;
+                            const progress = setProgressOf(tab.sets);
+                            return (
+                                <button
+                                    key={tab.key}
+                                    onClick={() => openTab(tab)}
+                                    aria-current={active || undefined}
+                                    className={`shrink-0 px-4 py-2.5 text-sm border-b-2 transition-colors ${active ? "border-indigo-400 text-white" : "border-transparent text-slate-400 hover:text-slate-200"}`}
+                                >
+                                    {tab.label}
+                                    <span className="ml-2 text-xs text-slate-500">{progress.done}/{progress.total}</span>
+                                </button>
+                            );
+                        })}
+                        {sets.length === 0 && <span className="py-2.5 text-sm text-slate-500">No sets uploaded yet.</span>}
+                    </div>
+                    {activeTab && activeTab.sets.length > 1 && (
+                        <div className="px-4 lg:px-6 py-2 flex gap-1.5 overflow-x-auto border-t border-slate-800" role="group" aria-label={`${activeTab.label} sets`}>
+                            {activeTab.sets.map(item => {
+                                const active = item.set.id === activeSetId;
+                                const progress = setProgressOf([item]);
+                                const finished = isFinished(progress);
+                                return (
+                                    <button
+                                        key={item.set.id}
+                                        onClick={() => openSet(item.set.id)}
+                                        aria-current={active || undefined}
+                                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${active ? "bg-indigo-500/15 ring-1 ring-inset ring-indigo-500/40 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"}`}
+                                    >
+                                        {finished && <Check className="w-3.5 h-3.5 text-emerald-400" aria-label="Finished" />}
+                                        {item.label}
+                                        <span className={`text-xs ${finished ? "text-emerald-400" : "text-slate-500"}`}>{progress.done}/{progress.total}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
                 </nav>
             </header>
 

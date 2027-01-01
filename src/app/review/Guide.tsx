@@ -53,8 +53,8 @@ const STEPS: Step[] = [
     },
     {
         target: "sets",
-        title: "Sets",
-        body: "Scripts come in sets, one tab each. The numbers show how many are approved out of the total.",
+        title: "Your sets",
+        body: "Click the tab with your initials to see your sets, then work through them one at a time. The numbers show how many scripts are approved out of the total, and a finished set gets a green tick.",
     },
     {
         target: "scripts",

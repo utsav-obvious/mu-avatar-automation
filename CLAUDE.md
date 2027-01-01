@@ -28,7 +28,7 @@ Input: a CSV in `c8-scripts/` with columns `Application Number`, `Name`, `Founde
 3. **Write the spec** `review-tool/sets/<slug>.json` (copy `c8-r1-set-2.json`; slug like `c8-r1-set-3`; comments below are explanation only — the real file is plain JSON):
    ```jsonc
    {
-     "name": "C8 R1 – Set 3",            // tab name; must be unique
+     "name": "C8 R1 – Set 3",            // tab name; must be unique. "R2 SH 1 of 5" … "R2 SH 5 of 5" are grouped under one tab, "SH"
      "filePrefix": "C8-R1-Set3",         // download file prefix
      "csv": "c8-scripts/AI AVATAR__C8 R1 - SET 3.csv",
      "rows": [1, 30],                    // optional: only these CSV rows (1-based, inclusive) — splits a large sheet
