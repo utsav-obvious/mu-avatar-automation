@@ -1,0 +1,18 @@
+{
+  "name": "R2 SH 2 of 5",
+  "filePrefix": "C8-R2-SH2",
+  "csv": "c8-R2-scripts/R2-Set-1.csv",
+  "pick": [
+    115,
+    106,
+    90,
+    176,
+    98,
+    104,
+    122,
+    88,
+    48,
+    165
+  ],
+  "nounsFrom": "c8-r2-nouns.json"
+}

@@ -11,6 +11,7 @@
 import fs from "fs";
 import path from "path";
 import { REPO, supabase, parseCsv, flag } from "./common.mjs";
+import { cleanWording, greetingName } from "./clean-wording.mjs";
 import { toSpoken as applyTextRules, isNumberEntry, isBrokenEntry } from "../../src/lib/review/spoken-rules.mjs";
 
 const SEED = 42;
@@ -31,7 +32,9 @@ if (libError) throw libError;
 const libraryByTerm = new Map(library.map(e => [e.term, e]));
 
 const nouns = new Map(); // term → { kind, spoken, options[] }
-for (const [term, n] of Object.entries(spec.nouns ?? {})) {
+// "nounsFrom": a nouns file shared by several sets of one round (path relative to the spec).
+const sharedNouns = spec.nounsFrom ? JSON.parse(fs.readFileSync(path.join(path.dirname(specPath), spec.nounsFrom), "utf-8")) : {};
+for (const [term, n] of Object.entries({ ...sharedNouns, ...spec.nouns })) {
     nouns.set(term, { kind: n.kind ?? null, spoken: n.spoken ?? term, options: n.options ?? [], override: n.override === true });
 }
 // Fixed phrases handled by the lead-in rule — a library entry for them would switch the rule off everywhere.
@@ -80,21 +83,33 @@ function splitSentences(paragraph) {
 }
 
 function sentencesOf(text) {
-    return text.split(/\n+/).map(p => p.trim()).filter(Boolean)
+    return text
+        .replace(/(?<![.!?…:])\s*\n+\s*(?=\p{Ll})/gu, " ") // a line break in the middle of a sentence
+        .replace(/[^\S\n]{2,}/g, " ")
+        .split(/\n+/).map(p => p.trim()).filter(Boolean)
         .flatMap((p, paragraph) => splitSentences(p).map(s => ({ original: s.trim(), paragraph })))
         .filter(s => /[\p{L}\p{N}]/u.test(s.original)); // drops stray punctuation like a lone "‚"
 }
 
 // "rows": [1, 30] in the spec takes only those CSV rows (1-based, inclusive) — for splitting a large sheet.
 const [firstRow, lastRow] = spec.rows ?? [1, Infinity];
-const rows = parseCsv(fs.readFileSync(path.join(REPO, spec.csv), "utf-8")).slice(firstRow - 1, lastRow);
+// "pick": [34, 51, …] takes exactly those rows, in that order.
+const allRows = parseCsv(fs.readFileSync(path.join(REPO, spec.csv), "utf-8"));
+const rows = spec.pick ? spec.pick.map(n => allRows[n - 1]) : allRows.slice(firstRow - 1, lastRow);
 const scripts = rows.map((r, position) => {
     const message = r["Founder Message"] ?? r["Corrected Founder Message"]
         ?? Object.entries(r).find(([k]) => /message/i.test(k))?.[1];
     if (message === undefined) throw new Error(`No message column in ${spec.csv} (expected "Founder Message").`);
     const original = message.trim();
     const changes = new Set();
+    const name = greetingName(original);
+    const reworded = []; // [as written, as it will be said] — client-agreed clean-ups, listed in the preview
     const sentences = sentencesOf(original).map(s => {
+        const cleaned = cleanWording(s.original, name);
+        if (cleaned !== s.original) {
+            reworded.push([s.original, cleaned]);
+            s = { ...s, original: cleaned };
+        }
         const { spoken, used } = toSpoken(s.original);
         used.forEach(u => changes.add(u));
         return { original: s.original, spoken, paragraph: s.paragraph, seed: SEED };
@@ -114,11 +129,12 @@ const scripts = rows.map((r, position) => {
     return {
         position,
         application_number: r["Application Number"].trim(),
-        student_name: r["Name"].trim(),
+        student_name: r["Name"].trim() || name || "", // some sheets leave the name blank
         original_text: original,
         sentences,
         nouns: scriptNouns,
         changes: [...changes],
+        reworded,
     };
 });
 
@@ -126,6 +142,7 @@ console.log(`${spec.name} · ${scripts.length} scripts · ${library.length} libr
 for (const s of scripts) {
     console.log(`${s.application_number}  ${s.student_name}  (${s.sentences.length} sentences, ${s.nouns.length} nouns with options)`);
     console.log(`   changed: ${s.changes.length ? s.changes.join(", ") : "nothing"}`);
+    for (const [from, to] of s.reworded) console.log(`   ✂ ${from}\n     → ${to}`);
 }
 // Interviewer pronouns must agree across the set (Set 8 had Gurneesh as "he" in 8 scripts, "she"/"they" in 2).
 const pronouns = new Map(); // interviewer → { he|she|they: [students] }
@@ -208,7 +225,7 @@ const { data: set, error: setError } = await db.from("sets")
     .insert({ name: spec.name, file_prefix: spec.filePrefix }).select("id").single();
 if (setError) throw setError;
 const { error: scriptsError } = await db.from("scripts").insert(
-    scripts.map(({ changes, ...s }) => ({ ...s, set_id: set.id }))
+    scripts.map(({ changes, reworded, ...s }) => ({ ...s, set_id: set.id }))
 );
 if (scriptsError) throw scriptsError;
 writeRecord(".prepared.json");

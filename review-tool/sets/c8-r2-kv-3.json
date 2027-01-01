@@ -1,0 +1,18 @@
+{
+  "name": "R2 KV 3 of 5",
+  "filePrefix": "C8-R2-KV3",
+  "csv": "c8-R2-scripts/R2-Set-1.csv",
+  "pick": [
+    54,
+    153,
+    162,
+    154,
+    38,
+    110,
+    42,
+    62,
+    150,
+    39
+  ],
+  "nounsFrom": "c8-r2-nouns.json"
+}

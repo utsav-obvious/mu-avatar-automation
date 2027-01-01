@@ -32,6 +32,8 @@ Input: a CSV in `c8-scripts/` with columns `Application Number`, `Name`, `Founde
      "filePrefix": "C8-R1-Set3",         // download file prefix
      "csv": "c8-scripts/AI AVATAR__C8 R1 - SET 3.csv",
      "rows": [1, 30],                    // optional: only these CSV rows (1-based, inclusive) — splits a large sheet
+     // "pick": [34, 51],                // or: exactly these rows, in this order
+     // "nounsFrom": "c8-r2-nouns.json", // or: a nouns file shared by several sets (same folder)
      "nouns": {
        "Raushan": { "kind": "person", "spoken": "रौशन", "options": ["Rau-shun", "Row-shun"] },
        "KIIT":    { "kind": "acronym", "options": ["K I I T", "Kit"] }
@@ -47,7 +49,7 @@ Input: a CSV in `c8-scripts/` with columns `Application Number`, `Name`, `Founde
    ```bash
    node review-tool/cli/prepare-set.mjs review-tool/sets/<slug>.json
    ```
-   Check: no `⚠️ Nouns not found` warning (fix the key's spelling), every script's `changed:` list contains its student name, and spot-check `<slug>.preview.json` (previews never overwrite `<slug>.prepared.json`, which records what was actually uploaded) — especially sentences with numbers, `%`, abbreviations (`St.`, `Dr.`, initials) and Devanagari. Look for bad sentence splits (very short sentences, sentences starting lowercase).
+   Check: no `⚠️ Nouns not found` warning (fix the key's spelling), every script's `changed:` list contains its student name, and spot-check `<slug>.preview.json` (previews never overwrite `<slug>.prepared.json`, which records what was actually uploaded) — especially every `✂` line (a client-agreed wording clean-up: before → after; add a missing city to `clean-wording.mjs`), and sentences with numbers, `%`, abbreviations (`St.`, `Dr.`, initials) and Devanagari. Look for bad sentence splits (very short sentences, sentences starting lowercase).
 
 5. **Upload:**
    ```bash
@@ -110,7 +112,7 @@ The user's instruction (18 Oct 2026): *see a pattern first; change a rule only i
 |---|---|---|
 | Indian city names → Devanagari | Kv 4× in Set 8; Utsav reversed 3 of 6 in Set 10 (Mumbai 2×, Kolkata) | **Contested → reverted 2027-01-01:** as written, Devanagari as an option |
 | `Hey` → `हे` before a Devanagari name | Kept 110/111 without the outlier, retried 5% | Settled — stays automatic |
-| Name at the end of a line | Rule removed 1 Jan 2027: now spelled as in the greeting | Measure in Round 2: is the Devanagari name at the end kept or retried? |
+| Name at the end of a line | Settled 1 Jan 2027: agreed with the client to drop it | Removed automatically in set prep (`clean-wording.mjs`) |
 | Saad: `साद` vs `साअद` | `साअद` kept 8×, changed to `साद` 3× (Kv, Utsav); a client found the `saaad` version unclear | Library has `साद`; `साअद` is a chip — watch in Round 2 |
 | Symbiosis: `Sim-bio-sis` vs `सिम्बायोसिस` vs as written | contested: Shashwat `Sim-bio-sis`, then 2× `Sim-bio-sis` → `सिम्बायोसिस`, Kv saved it as written | Library has the last save; leave — chips cover it |
 
@@ -158,6 +160,8 @@ When unsure, keep the original as `spoken` and put alternatives in `options` —
 - Round 2 re-read of all Round 1 data (1 Jan 2027, 2,006 approved sentences) → the main rule above; lead-in back to English; cities back to as-written; 7 broken library entries ignored. No delivered Round 1 script was hit by them (they were saved after those sets were prepared).
 - R2 Set 1 (rows 1–30) → new interviewers Arjun, Harsh, Sainath, Mehjabeen (also Jit, Satish, Raghavshyam later in the sheet). Overrides: Aditya → आदित्य, Nikunj as written. The sheet's "Founder's Message" column works as is.
 - R2 Set 1, first day → the user heard the same name two ways (`हे अनन्या` … `aboard, Ananya!`) → **one spelling per name throughout a script**; the "English when addressed" rule is gone. Ayush, Kritisha and Sidhi were updated in place; Sanskar (approved) and Ananya Gupta (in review) had already been opened.
+- Wording agreed with the client (Samarth, 1 Jan 2027) → **no city after a school name** (`Somerville School Noida` → `Somerville School`; a city inside the name stays, and so does one after a college/university, where it says which one) and **the student's name only in the greeting** (`Welcome aboard, Asha!` → `Welcome aboard!`). Automatic in `clean-wording.mjs` for every set. In R2 Set 1 the four affected unopened scripts were updated in place; three already-approved scripts keep the name in their closing line (user, 1 Jan 2027: leave them).
+- R2 rows 31–180 (1 Jan 2027) → 15 sets of 10, `R2 SH|KV|HM n of 5` (Shashwat, Kv, Himanshu), all uploaded at once. Each person keeps the same interviewers; difficulty is balanced (schools + numbers), easiest scripts first and last in a set, hardest in the middle. Spellings shared in `c8-r2-nouns.json`. Third client rule automated in `clean-wording.mjs`: `95.5%` → `over 95%` (CGPAs keep their decimal). The sheet's "he were / she were", "HIM/HER/HE" are sent as "he was", "him"…; a line break in the middle of a sentence is joined; a blank Name falls back to the greeting. Familiar school names stay English (44 of 157 lines with marks carry Devanagari).
 - Set 2 client QC on the videos (11 scripts, 7 comments, 2 "No regen") → 3 comments were digits next to Devanagari (`94.6 %` heard as "parent", `97.4 %`, `96.5 %`) — the number-words rule already prevents this. 1 was the em-dash pause. Saad still unclear as `साद` → `साअद`. 3 were the client's own later edits (`DPS`, `BBA`, `IP University`): **acronyms the client writes are read as letters, never expanded**, and confirm the CSV is final before preparing a set. Reviewers had fixed these by hand with respellings (`saaad`, `Anand Nii ke tun`) and glued words (`MatriculationHigher`) — prefer the suggested rule-based text. Reopening those approved scripts regenerated **every** sentence while reviewers only re-checked the fixed one → the full-listen rule; Harsh, Surya, Anshika (re-approved) and Utkarsh, Manaavi, Paavni (in review) were flagged for a full listen.
 
 ## How the app works (where to change things)
@@ -174,6 +178,7 @@ When unsure, keep the original as `spoken` and put alternatives in `options` —
 | **Local mode** — one-off scripts (promos) without Supabase: data in `review-local/` (git/vercel-ignored), no passcode, never in production | `src/lib/review/local-db.mjs`; `REVIEW_LOCAL=1 node review-tool/cli/prepare-set.mjs <spec> --upload`, then `npm run dev:local -- -p 3100` → `/review` |
 | Text rules — names, numbers → words, Devanagari lead-ins (**one file, used by set prep and Edit mode**) | `src/lib/review/spoken-rules.mjs` |
 | Sentence splitting, library merge, upload | `review-tool/cli/prepare-set.mjs` |
+| Client-agreed wording clean-ups (city after a school, student's name at the end) — set prep only, not Edit mode | `review-tool/cli/clean-wording.mjs` |
 | Did our defaults work (kept / retried, per reviewer, outliers set aside) | `review-tool/cli/outcomes.mjs` |
 | Patching delivered audio — split an uploaded WAV at its digital-silence pauses, splice one sentence, keep-original-length fit (WSOLA ≤ 6%) | `src/app/review/audio.ts` (`audioFromDelivered`, `spliceSentence`, `fitToOriginal`); UI in `ReviewApp.tsx` |
 | Stored approved clips (private bucket `review-audio`) | `src/app/review/api/clips/route.ts` (GET/PUT through the server), `setStoredClips` / `savePatch` in `actions.ts` |
