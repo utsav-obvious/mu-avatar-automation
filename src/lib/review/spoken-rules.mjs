@@ -2,9 +2,12 @@
 // and the app's Edit mode (src/app/review/FixPanel.tsx), so both always behave the same.
 //
 // Why: in a sentence that contains Devanagari, eleven_multilingual_v2 tends to slip into Hindi for
-// nearby English words and numbers. Set 3 reviewers fixed this by hand dozens of times — numbers
-// written as English words, and "Hey" / "When you spoke with" written in Devanagari before a
-// Devanagari name. These rules do the same automatically. Set 4 added: em dashes / ellipses → commas.
+// nearby English words and numbers. So: numbers go out as English words, em dashes / ellipses become
+// commas, and only the word the voice gets wrong is written in Devanagari — never the English around it.
+//
+// "When you spoke with" → "वेन यू स्पोक विद" was automatic in Round 1 and was removed on 2027-01-01: it
+// came from one reviewer's habit, a second reviewer reverted it 11×, and sentences with it were retried
+// more often (24% vs 6%). "Hey" → "हे" before a Devanagari name stays (147 of 150 kept, rarely retried).
 
 const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
     "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
@@ -96,11 +99,9 @@ export function softenPauses(text) {
 
 const DEVANAGARI_NEXT = String.raw`(?=[ऀ-ॿ])`;
 
-/** "Hey विधि" → "हे विधि", "When you spoke with गौरव" → "वेन यू स्पोक विद गौरव". */
+/** "Hey विधि" → "हे विधि". The rest of the sentence stays English (see the note at the top). */
 export function devanagariLeadIns(text) {
-    return text
-        .replace(new RegExp(String.raw`\bHey ${DEVANAGARI_NEXT}`, "g"), "हे ")
-        .replace(new RegExp(String.raw`\bWhen you spoke with ${DEVANAGARI_NEXT}`, "g"), "वेन यू स्पोक विद ");
+    return text.replace(new RegExp(String.raw`\bHey ${DEVANAGARI_NEXT}`, "g"), "हे ");
 }
 
 // Placeholders for already-spelled names use private-use characters (never digits), so the number
@@ -141,7 +142,7 @@ export function toSpoken(text, spellings) {
     if (withWords !== out) used.push("numbers → words");
     out = withWords.replace(SLOT, (_, c) => numbersToWords(slots[c.charCodeAt(0) - 0xe000].spoken));
     const withLeadIns = devanagariLeadIns(out);
-    if (withLeadIns !== out) used.push("Devanagari lead-in");
+    if (withLeadIns !== out) used.push("Hey → हे");
     const softened = softenPauses(withLeadIns);
     if (softened !== withLeadIns) used.push("dash/ellipsis → comma");
     // Emoji ("✨ Welcome to…") would be read aloud or stumbled over.
@@ -152,3 +153,15 @@ export function toSpoken(text, spellings) {
 
 /** Reviewer-saved library entries like "94.4" or "87 % and 86 %" — superseded by numbersToWords(). */
 export const isNumberEntry = term => /^\d/.test(term.trim());
+
+const wordCount = s => s.trim().split(/\s+/).filter(Boolean).length;
+
+/**
+ * Library entries that would delete or swap words wherever they apply. Round 1 saved 7 of them: a fix to
+ * one word was filed under a longer phrase ("Jindal Global" → "जिन्दल" drops "Global") or under the wrong
+ * word ("BMS" → "जै"). Never apply or save these.
+ */
+export function isBrokenEntry(term, spoken) {
+    if (wordCount(spoken) < wordCount(term)) return true;
+    return /^[A-Z]{2,}$/.test(term.trim()) && /[\u0900-\u097F]/.test(spoken);
+}

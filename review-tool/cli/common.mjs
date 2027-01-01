@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { createClient } from "@supabase/supabase-js";
+import { localClient } from "../../src/lib/review/local-db.mjs";
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -19,6 +20,11 @@ export function loadEnv() {
 
 export function supabase() {
     const env = loadEnv();
+    // REVIEW_LOCAL=1: the local store used by `npm run dev:local` (review-local/), not Supabase.
+    if (env.REVIEW_LOCAL === "1") {
+        console.log("(local mode: review-local/)");
+        return localClient(path.join(REPO, "review-local"));
+    }
     if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
         console.error("SUPABASE_URL and SUPABASE_SECRET_KEY must be set in .env.local");
         process.exit(1);

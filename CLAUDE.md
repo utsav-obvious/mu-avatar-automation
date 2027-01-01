@@ -17,7 +17,8 @@ Input: a CSV in `c8-scripts/` with columns `Application Number`, `Name`, `Founde
 
 1. **Learn from the last reviews first.**
    ```bash
-   node review-tool/cli/changes.mjs          # grouped patterns of what reviewers changed, failed takes, deletions
+   node review-tool/cli/outcomes.mjs         # START HERE: how often each default survived approval / needed a retry, per reviewer
+   node review-tool/cli/changes.mjs          # detail: what reviewers changed, failed takes, deletions
    node review-tool/cli/library.mjs list     # approved spellings (applied automatically by prepare-set)
    ```
    Turn repeated patterns into rules **only when they pass the Rule-change policy below** (`✓ rule-ready` in the output): a recurring text pattern → a rule in `src/lib/review/spoken-rules.mjs` (shared by set prep and the app's Edit mode — Edit mode only picks it up after a redeploy); a recurring name/acronym spelling → it's already in the library, or add options to the spec. Note new rules in **Learned rules** below. Look at kept fixes *and* the failed takes — many takes per fix means reviewers are struggling with something systematic.
@@ -30,13 +31,14 @@ Input: a CSV in `c8-scripts/` with columns `Application Number`, `Name`, `Founde
      "name": "C8 R1 – Set 3",            // tab name; must be unique
      "filePrefix": "C8-R1-Set3",         // download file prefix
      "csv": "c8-scripts/AI AVATAR__C8 R1 - SET 3.csv",
+     "rows": [1, 30],                    // optional: only these CSV rows (1-based, inclusive) — splits a large sheet
      "nouns": {
        "Raushan": { "kind": "person", "spoken": "रौशन", "options": ["Rau-shun", "Row-shun"] },
        "KIIT":    { "kind": "acronym", "options": ["K I I T", "Kit"] }
      }
    }
    ```
-   - `spoken` = what's sent by default (omit → keep as written). The **library overrides** `spoken`.
+   - `spoken` = what's sent by default (omit → keep as written). The **library overrides** `spoken`, unless the noun has `"override": true` (only when `outcomes.mjs` contradicts one reviewer's save). Broken library entries are skipped with a warning.
    - `options` = Fix-panel chips (default + original spelling are added automatically). Give 1–3 per noun.
    - Keys are matched **exactly and case-sensitively** as whole words — copy them from the text (`B.Com` ≠ `B.com`, `Masters’ Union` uses a curly apostrophe). Longer keys win over shorter ones.
    - Include names already in the library only if you want to add options.
@@ -70,11 +72,31 @@ Input: the set's CSV with a `comment` column (client QC on the videos) and "No r
 4. **Report:** per comment — what's wrong, root cause, the suggested text, and that the **video needs that sentence redone** (lip-sync / re-render is outside this repo). Reviewers then open the script: an approved script loads its stored clips (or they drop in the delivered WAV), *Use suggestion* → generate → keep → **Download patched (vN)**. Only the flagged sentences are regenerated; the script stays approved and gets a *Patched* tag.
 5. Add what you learned to **Learned rules** below.
 
+## The goal and the main rule (user, 1 Jan 2027)
+
+**Goal: as few retries as possible, with proper nouns right the first time.**
+
+**Devanagari only for the word the voice gets wrong; everything around it stays English.** In Round 1 one reviewer's habit of rewriting whole sentences in Devanagari (ABHAY: 243 Devanagari words added; the other three together: 21) leaked into the defaults. Don't let it back in.
+
+1. **Indian person names → Devanagari.** From the listening test (`candidate-grid/`), not from that habit; 95% kept.
+2. **Schools, companies, places → as written if familiar** (Delhi, Jai Hind, Christ, Amity, Symbiosis). Devanagari only for an Indian word an English voice would really misread (`शहीद भगत सिंह College`), and only that word. School names in Devanagari needed a retry 41% of the time, as written 19% (partly because the hard names are the ones in Devanagari).
+3. **Be strictest in sentences with numbers:** school sentences with numbers were retried 47% with Devanagari, 24% without.
+4. **Never** put ordinary English words in Devanagari ("When you spoke with", "Your", "Scoring").
+5. **Few hyphenated respellings** — they scored 5/21 in the listening test. When a reading is ambiguous (Sidhi, Adya), offer a second Devanagari spelling instead.
+
+### How to read reviewer fixes
+- **Only the approved text is a preference.** Attempts on the way there are re-rolls; 127 of 376 kept fixes had identical text.
+- **Count what was left alone.** "18 fixes" means nothing without the sentences where the default survived. `outcomes.mjs` gives kept/seen.
+- **Judge per reviewer, and set outliers aside.** `outcomes.mjs` marks them `*`; their edits never make or break a rule.
+- **Retries matter as much as edits:** a default that is kept but retried often is still a bad default.
+- **Never copy workarounds:** glued words (`वेनयूस्पोकविद`, `LawUniversity`), a space before a comma, half-Latin words (`jinदल`).
+- **A library save is one person's click, not a rule.** Round 1 saved 7 entries that delete or swap words (`BMS → जै`, `Jindal Global → जिन्दल`); `isBrokenEntry()` now blocks them.
+
 ## Rule-change policy — change defaults only on consistent evidence
 
 The user's instruction (18 Oct 2026): *see a pattern first; change a rule only if the data shows many consistent changes, otherwise be smart.* Rules made from one reviewer's edits in one set have had to be walked back (the Devanagari lead-in).
 
-1. **The bar for a new or changed default rule:** the same kept change **≥ 5×, by ≥ 2 reviewers, in ≥ 2 sets, reversed at most ⅓ as often.** `node review-tool/cli/changes.mjs` prints the evidence per pattern (`[reviewers · sets · reversed N×]`) and marks those that pass `✓ rule-ready`. Client QC comments count as an extra reviewer.
+1. **The bar for a new or changed default rule:** the same kept change **≥ 5×, by ≥ 2 reviewers, in ≥ 2 sets, reversed at most ⅓ as often** — not counting reviewers `outcomes.mjs` marks as outliers, and only if `outcomes.mjs` shows the current default is failing (kept < 90% or retried clearly more than the alternative). `node review-tool/cli/changes.mjs` prints the evidence per pattern (`[reviewers · sets · reversed N×]`) and marks those that pass `✓ rule-ready`. Client QC comments count as an extra reviewer.
 2. **Below the bar → don't change the default.** Use the smallest fix that helps: a library entry for that specific word (reviewers' own saves already do this), or an extra Fix-panel option in the next spec. Add it to **Watch list** below with its counts and re-check after the next set.
 3. **Contested (reviewers reverse each other) = taste, not a rule:** keep the default and offer both as one-click chips (see the lead-in chip row).
 4. **Re-takes of the same text are take variance, not a signal.** Check takes per script per reviewer first (`changes.mjs` prints it — Utsav 0.9, Kv 3.2, Shashwat 4.9, ABHAY 12.7): reviewer differences dwarf most rule effects.
@@ -85,10 +107,10 @@ The user's instruction (18 Oct 2026): *see a pattern first; change a rule only i
 ### Watch list (below the bar — not rules yet)
 | Pattern | Evidence so far | Current handling |
 |---|---|---|
-| Indian city names → Devanagari | Kv 4× in Set 8 (+ Ahmedabad 2× by 2 reviewers) — 1 main reviewer, 1 set | Applied as default in Set 10 **before this policy** — confirm with Set 10 reviews; revert to "English + Devanagari option" if reversed |
-| `Hey` → `हे` before a Devanagari name | ABHAY 7× in Set 3 — 1 reviewer, 1 set; reversed 2× (`हे कनिका` → `Hey Kanika`, `हे जीत` → `hey jeeth`) | Still an automatic rule from before this policy — candidate for the same chip treatment as the "spoke with" lead-in |
+| Indian city names → Devanagari | Kv 4× in Set 8; Utsav reversed 3 of 6 in Set 10 (Mumbai 2×, Kolkata) | **Contested → reverted 2027-01-01:** as written, Devanagari as an option |
+| `Hey` → `हे` before a Devanagari name | Kept 110/111 without the outlier, retried 5% | Settled — stays automatic |
 | Addressed name at the end stays English | 3× across Sets 6–7, 2+ reviewers — below 5× | Automatic since Set 8 — keep measuring |
-| `campus` → `कैम्पस` (library) | 1 fix, 1 reviewer (Utsav) | Library entry → applies to every "campus" since Set 10 |
+| Saad: `साद` vs `साअद` | `साअद` kept 8×, changed to `साद` 3× (Kv, Utsav); a client found the `saaad` version unclear | Library has `साद`; `साअद` is a chip — watch in Round 2 |
 | Symbiosis: `Sim-bio-sis` vs `सिम्बायोसिस` vs as written | contested: Shashwat `Sim-bio-sis`, then 2× `Sim-bio-sis` → `सिम्बायोसिस`, Kv saved it as written | Library has the last save; leave — chips cover it |
 
 ## Pronunciation rules (current)
@@ -98,17 +120,17 @@ Evidence: `candidate-grid/` (v2: Devanagari 9/9, respellings 5/21) and reviewer 
 | Case | Rule | Example |
 |---|---|---|
 | Indian person name | Devanagari | `Vidhi` → `विधि`, `Sudhanshu` → `सुधांशु` |
-| Indian institution / Hindi-Sanskrit words | Short Indian part → Devanagari, English for "College/University/School". Long multi-word or place-based names → keep English, give Devanagari **and** hyphenated respelling options | `Hansraj College` → `हंसराज College`; `Hiranandani Foundation School Thane` kept, with both options |
+| Indian institution / Hindi-Sanskrit words | **Familiar → as written.** Obscure Indian word → Devanagari for that word only, English for the rest; the other form is a chip | `शहीद भगत सिंह College`, `रामानुजन College`; `Jai Hind College` kept |
 | English brands, international names, well-known places | Keep as written; give respelling options (reviewers fixed Himalaya → `Him-aa-la-ya`, Symbiosis → `Sim-bio-sis`) | `Marsh McLennan`, `Delhi` |
 | ALL-CAPS brand names | Keep as written; normal case as an option (a reviewer reverted `Alten` → `ALTEN`) | `ALTEN`, option `Alten` |
 | **All numbers** | **English words (automatic)** — in Devanagari-containing sentences the voice reads digits in Hindi | `94.4%` → `ninety-four point four percent`, `10th` → `tenth`, `Class 12th` → `Class twelve`, `Rs. 1000` / `₹50 lakh` → `one thousand rupees` / `fifty lakh rupees`, `3.6x` → `three point six times`, `20+` → `twenty plus` |
 | **Em dash / ellipsis** | **Comma (automatic)**; trailing ellipsis → full stop. They caused 1-second pauses and odd closing tone | `family — see you` → `family, see you`, `soon…` → `soon.` |
 | **Name addressed at the end of a sentence** | **English spelling (automatic)** — reviewers deleted or anglicised the Devanagari there 3× (Sets 6–7) | `…family, जय!` → `…family, Jai!`; greetings and "spoke with" keep Devanagari |
 | Emoji, spaced en dash | Emoji removed; ` – ` → comma (automatic) | `✨ Welcome…` → `Welcome…` |
-| **Lead-in before a Devanagari name** | **Devanagari (automatic)** — reviewers did this by hand 18× in Set 3. Reviewers disagree (Set 8 reverted ~13×), so per the user: **keep it as default, with a Fix-panel chip row offering English first** (`kind: "lead-in"`, added by `prepare-set.mjs`; never saved to the library) | `Hey विधि` → `हे विधि`, `When you spoke with गौरव` → `वेन यू स्पोक विद गौरव` |
+| **Lead-in before a Devanagari name** | "Hey" → `हे` (automatic). **"When you spoke with" stays English** since Round 2, with a Devanagari chip (`kind: "lead-in"`). The Devanagari version was one reviewer's habit, was retried 24% vs 6%, and Kv reverted it 11× | `हे विधि`, `When you spoke with गौरव` |
 | Unusual acronyms | Spaced letters | `KIIT` → `K I I T`, `PSG` → `P S G` |
 | Common acronyms | Keep, with letter options | `CGPA`, `CFA`, `B.Com` |
-| Indian city names | Devanagari (Set 8 reviewer converted Ahmedabad, Indore, Chandigarh, Bhubaneswar) | `Kolkata` → `कोलकाता`, `University of Mumbai` → `University of मुंबई` |
+| Indian city names | As written, Devanagari as an option (contested, see Watch list) | `Jaipur`, option `जयपुर` |
 | "St." / abbreviations | Expand | `St. Xavier's` → `Saint Xavier's` |
 | "Masters’ Union" | `Masters Union` (library) | |
 | "Jain" | Keep English (reviewer preference) | `Shri Jain Public School` |
@@ -132,6 +154,8 @@ When unsure, keep the original as `spoken` and put alternatives in `options` —
 - Set 8 reviews ("Scoring…" heard as "coring") → **not ElevenLabs: `trim()` in `audio.ts` cut the "S".** The "s" of "Sc-" is a 60–100 ms hiss at −36…−47 dB (below `SPEECH_DB`), parted from the vowel by the "k" closure (< −55 dB), so the soft-onset walk stopped at the gap — 28 of 32 stored "Scoring" clips lost all of it (even reviewers' `स्कोरिंग` workaround). Same at sentence ends: final "-s" lost/shortened in ~⅓ of sentences ending in s/ce (`experiences.` → "experience"). Fix (`TRIM_VERSION = 2`): hiss (≥ 30 ms above −50 dB, zero-crossing rate > 0.2) within 0.3 s of the speech counts as speech; pauses unchanged (audible gaps 320–490 → 370–500 ms). **Delivered files keep the old trim**: sentences carry `trim_version` (stamped at approval / on a patched sentence); unstamped stored clips rebuild with the old trim, so patches still keep every other sample (verified byte-identical on 6 scripts). Before blaming the voice, check the trim offline on stored clips (`review-audio` bucket) — free.
 - Set 8 reviews (Kv, 196 actions) → Indian cities to Devanagari (4×) → **new default for Set 10+**. Kv reverted the Devanagari lead-in `वेन यू स्पोक विद` → "When you spoke with" ~13× across 32 scripts, while ABHAY (Set 3) added it by hand and Shashwat kept it (Sets 4, 6, 7) — **reviewers disagree; rule kept, user to decide.** Kv also fixed Gurneesh's pronoun (she/they → he) in 2 scripts — the CSV itself was inconsistent → `prepare-set.mjs` preview now **warns when an interviewer's pronoun differs across the set**. Library now has `campus` → `कैम्पस` (one reviewer, applies to every "campus"), Gurneesh → गुरनीश, Mayank / Malthi / Kanika English.
 - Set 10 → applied the city rule; interviewer pronouns consistent; no new text rule.
+- Round 2 re-read of all Round 1 data (1 Jan 2027, 2,006 approved sentences) → the main rule above; lead-in back to English; cities back to as-written; 7 broken library entries ignored. No delivered Round 1 script was hit by them (they were saved after those sets were prepared).
+- R2 Set 1 (rows 1–30) → new interviewers Arjun, Harsh, Sainath, Mehjabeen (also Jit, Satish, Raghavshyam later in the sheet). Overrides: Aditya → आदित्य, Nikunj as written. The sheet's "Founder's Message" column works as is.
 - Set 2 client QC on the videos (11 scripts, 7 comments, 2 "No regen") → 3 comments were digits next to Devanagari (`94.6 %` heard as "parent", `97.4 %`, `96.5 %`) — the number-words rule already prevents this. 1 was the em-dash pause. Saad still unclear as `साद` → `साअद`. 3 were the client's own later edits (`DPS`, `BBA`, `IP University`): **acronyms the client writes are read as letters, never expanded**, and confirm the CSV is final before preparing a set. Reviewers had fixed these by hand with respellings (`saaad`, `Anand Nii ke tun`) and glued words (`MatriculationHigher`) — prefer the suggested rule-based text. Reopening those approved scripts regenerated **every** sentence while reviewers only re-checked the fixed one → the full-listen rule; Harsh, Surya, Anshika (re-approved) and Utkarsh, Manaavi, Paavni (in review) were flagged for a full listen.
 
 ## How the app works (where to change things)
@@ -144,8 +168,10 @@ When unsure, keep the original as `spoken` and put alternatives in `options` —
 | Screen, approve/download/reopen, delete+undo, change logging, reviewer name | `src/app/review/ReviewApp.tsx` — Approve & download prepares the next unapproved script (the one "Next script" opens); `PREFETCH_NEXT_SCRIPT` (prepare on every open) stays off on purpose |
 | Server actions (save sentences, library, status, suggestions, logs) | `src/app/review/actions.ts` — "Ask Claude" uses `claude-opus-5-5`, low effort, `CLAUDEAPI_KEY` |
 | Passcode + Supabase client | `src/lib/review/server.ts` |
+| **Local mode** — one-off scripts (promos) without Supabase: data in `review-local/` (git/vercel-ignored), no passcode, never in production | `src/lib/review/local-db.mjs`; `REVIEW_LOCAL=1 node review-tool/cli/prepare-set.mjs <spec> --upload`, then `npm run dev:local -- -p 3100` → `/review` |
 | Text rules — names, numbers → words, Devanagari lead-ins (**one file, used by set prep and Edit mode**) | `src/lib/review/spoken-rules.mjs` |
 | Sentence splitting, library merge, upload | `review-tool/cli/prepare-set.mjs` |
+| Did our defaults work (kept / retried, per reviewer, outliers set aside) | `review-tool/cli/outcomes.mjs` |
 | Patching delivered audio — split an uploaded WAV at its digital-silence pauses, splice one sentence, keep-original-length fit (WSOLA ≤ 6%) | `src/app/review/audio.ts` (`audioFromDelivered`, `spliceSentence`, `fitToOriginal`); UI in `ReviewApp.tsx` |
 | Stored approved clips (private bucket `review-audio`) | `src/app/review/api/clips/route.ts` (GET/PUT through the server), `setStoredClips` / `savePatch` in `actions.ts` |
 | Client feedback import · stored-audio usage/purge · full-listen flags | `review-tool/cli/import-feedback.mjs` · `review-tool/cli/audio.mjs` · `review-tool/cli/full-listen.mjs` |
@@ -192,4 +218,4 @@ The first `vercel deploy` often returns `"status": "error"` with no build error 
 
 - Supabase project **mu-script**; tables `sets`, `scripts`, `pronunciation_library`, `sentence_changes` (see `review-tool/schema.sql`) and the private Storage bucket `review-audio`. RLS on, no policies — only the server's secret key can access them. Free plan: pauses after 7 days idle; **1 GB storage** (≈ 6 MB of clips per approved script) — check with `node review-tool/cli/audio.mjs usage`, and once a set's videos are signed off, purge it (ask first): `node review-tool/cli/audio.mjs purge "<set name>" --yes`.
 - `.env.local` keys: see `.env.example`.
-- `c8-scripts/*.csv` and `review-tool/sets/*.prepared.json` contain student data — **the GitHub repo is public, so they are git-ignored** (also `.vercelignore`d). A fresh clone won't have them: get the CSVs from the user, and treat Supabase as the source of truth for what was uploaded. Never commit or push them.
+- `c8-scripts/*.csv`, `c8-R2-scripts/*.csv` and `review-tool/sets/*.prepared.json` contain student data — **the GitHub repo is public, so they are git-ignored** (also `.vercelignore`d). A fresh clone won't have them: get the CSVs from the user, and treat Supabase as the source of truth for what was uploaded. Never commit or push them.

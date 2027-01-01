@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { LibraryEntry, NounOptions, ReviewScript, Sentence, SpellingOption } from "@/lib/review/types";
 import { suggestSpellings } from "./actions";
 import { AuthError, generateSentence, requestsFor, spliceSentence, TRIM_VERSION, type ScriptAudio } from "./audio";
-import { isNumberEntry, toSpoken as applyTextRules } from "@/lib/review/spoken-rules.mjs";
+import { isBrokenEntry, isNumberEntry, toSpoken as applyTextRules } from "@/lib/review/spoken-rules.mjs";
 
 interface Take {
     id: string; // logged with the attempt; the kept one is referenced by the fix/edit log row
@@ -47,10 +47,10 @@ function buildCandidate(sentences: Sentence[], index: number, original: string, 
 }
 
 // Text to send for edited wording: names get the spelling currently used in this sentence (else the
-// library / prepared default), then the shared rules (numbers as words, Devanagari lead-ins) — the
+// library / prepared default), then the shared rules (numbers as words, pauses) — the
 // same rules set preparation uses.
 function toSpoken(text: string, nouns: NounOptions[], library: LibraryEntry[], previousSpoken: string): string {
-    const choices = new Map<string, string>(library.filter(e => !isNumberEntry(e.term)).map(e => [e.term, e.spoken]));
+    const choices = new Map<string, string>(library.filter(e => !isNumberEntry(e.term) && !isBrokenEntry(e.term, e.spoken)).map(e => [e.term, e.spoken]));
     for (const n of nouns) choices.set(n.term, currentOption(n, previousSpoken)?.text ?? n.options[0]?.text ?? n.term);
     return applyTextRules(text, choices).spoken;
 }
@@ -131,7 +131,9 @@ export default function FixPanel({
         const rewritten = sentence.original.split(/\s+/)
             .map(w => w.replace(/[,.!?;:’'"()]+$/, ""))
             .filter(w => /^[A-Z]/.test(w) && !sentence.spoken.includes(w));
-        return rewritten.join(" ");
+        // Several rewritten words: we can't tell which one this is, and joining them filed one word's fix
+        // under a whole phrase. Leave it blank for the reviewer to fill in.
+        return rewritten.length === 1 ? rewritten[0] : "";
     };
 
     // Free each preview WAV when it's replaced; stop playback when the panel closes.
@@ -195,9 +197,10 @@ export default function FixPanel({
         setText(next);
         setTake(null);
         setSelection({ start: selected.start, end: selected.start + option.text.length });
-        setLibTerm(inferTerm(selected.word));
+        const term = inferTerm(selected.word);
+        setLibTerm(term);
         setLibSpoken(option.text);
-        setSaveToLibrary(true);
+        setSaveToLibrary(!!term && !isBrokenEntry(term, option.text));
         requestAnimationFrame(() => {
             textareaRef.current?.focus();
             textareaRef.current?.setSelectionRange(selected.start, selected.start + option.text.length);
@@ -228,6 +231,10 @@ export default function FixPanel({
 
     const keep = async () => {
         if (!take) return;
+        if (saveToLibrary && libTerm.trim() && libSpoken.trim() && isBrokenEntry(libTerm, libSpoken)) {
+            toast.error(`Library: “${libSpoken.trim()}” doesn't cover all of “${libTerm.trim()}”. Enter just the word you changed, or untick the box.`);
+            return;
+        }
         stopPlayback();
         setKeeping(true);
         try {

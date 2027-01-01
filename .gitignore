@@ -51,6 +51,7 @@ next-env.d.ts
 # Student data — the GitHub repo is public, so these stay local only.
 # (Full founder messages, names linked to application numbers.)
 /c8-scripts/
+/c8-R2-scripts/
 /review-tool/sets/*.prepared.json
 /review-tool/sets/*.preview.json
 /review-tool/feedback/
@@ -58,3 +59,4 @@ next-env.d.ts
 /candidate-grid/results.json
 /v4-test/rewrites.json
 /v4-test/results.json
+/review-local/

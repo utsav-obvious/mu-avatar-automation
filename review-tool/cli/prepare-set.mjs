@@ -11,7 +11,7 @@
 import fs from "fs";
 import path from "path";
 import { REPO, supabase, parseCsv, flag } from "./common.mjs";
-import { toSpoken as applyTextRules, isNumberEntry } from "../../src/lib/review/spoken-rules.mjs";
+import { toSpoken as applyTextRules, isNumberEntry, isBrokenEntry } from "../../src/lib/review/spoken-rules.mjs";
 
 const SEED = 42;
 const specPath = process.argv[2];
@@ -24,23 +24,26 @@ const db = supabase();
 
 // ---------- nouns: default spelling + Fix-panel options ----------
 
-// Library wins over the spec; spoken === term means "approved as written".
+// Library wins over the spec, unless the spec noun says "override": true (use it only when the evidence —
+// outcomes.mjs — contradicts a single reviewer's save). spoken === term means "approved as written".
 const { data: library, error: libError } = await db.from("pronunciation_library").select("term, spoken, kind");
 if (libError) throw libError;
 const libraryByTerm = new Map(library.map(e => [e.term, e]));
 
 const nouns = new Map(); // term → { kind, spoken, options[] }
 for (const [term, n] of Object.entries(spec.nouns ?? {})) {
-    nouns.set(term, { kind: n.kind ?? null, spoken: n.spoken ?? term, options: n.options ?? [] });
+    nouns.set(term, { kind: n.kind ?? null, spoken: n.spoken ?? term, options: n.options ?? [], override: n.override === true });
 }
 // Fixed phrases handled by the lead-in rule — a library entry for them would switch the rule off everywhere.
 const LEAD_IN_TERMS = new Set(["When you spoke with", "Hey"]);
 
+const broken = library.filter(e => isBrokenEntry(e.term, e.spoken));
 for (const e of library) {
     if (isNumberEntry(e.term)) continue; // numbers are handled by the number rule
+    if (broken.includes(e)) continue; // would delete or swap words
     if (LEAD_IN_TERMS.has(e.term)) continue;
     const n = nouns.get(e.term) ?? { kind: e.kind, spoken: e.term, options: [] };
-    nouns.set(e.term, { ...n, spoken: e.spoken });
+    nouns.set(e.term, n.override ? { ...n, options: [...n.options, e.spoken] } : { ...n, spoken: e.spoken });
 }
 
 const label = (text, term) => {
@@ -82,7 +85,9 @@ function sentencesOf(text) {
         .filter(s => /[\p{L}\p{N}]/u.test(s.original)); // drops stray punctuation like a lone "‚"
 }
 
-const rows = parseCsv(fs.readFileSync(path.join(REPO, spec.csv), "utf-8"));
+// "rows": [1, 30] in the spec takes only those CSV rows (1-based, inclusive) — for splitting a large sheet.
+const [firstRow, lastRow] = spec.rows ?? [1, Infinity];
+const rows = parseCsv(fs.readFileSync(path.join(REPO, spec.csv), "utf-8")).slice(firstRow - 1, lastRow);
 const scripts = rows.map((r, position) => {
     const message = r["Founder Message"] ?? r["Corrected Founder Message"]
         ?? Object.entries(r).find(([k]) => /message/i.test(k))?.[1];
@@ -97,9 +102,9 @@ const scripts = rows.map((r, position) => {
     const scriptNouns = [...nouns.entries()]
         .filter(([term]) => termRegex(term).test(original))
         .map(([term, n]) => ({ term, kind: n.kind, options: optionsFor(term, n) }));
-    // Reviewers disagree on the Devanagari lead-in (Set 8 reverted it ~13×): keep it as the default, but
-    // give a one-click chip row with English first. kind "lead-in" = never offered for the library.
-    if (sentences.some(x => x.spoken.includes("वेन यू स्पोक विद"))) {
+    // English by default since Round 2; Devanagari stays one click away for reviewers who prefer it.
+    // kind "lead-in" = never offered for the library.
+    if (sentences.some(x => /When you spoke with [ऀ-ॿ]/.test(x.spoken))) {
         scriptNouns.unshift({
             term: "When you spoke with",
             kind: "lead-in",
@@ -143,6 +148,8 @@ for (const [who, byGender] of pronouns) {
     console.warn(`\n⚠️  ${who} is referred to inconsistently — fix the CSV wording (or Edit in /review) before reviewers start:`);
     for (const [g, list] of Object.entries(byGender)) console.warn(`     "${g}" ×${list.length}: ${list.join(", ")}`);
 }
+
+if (broken.length) console.warn(`\n⚠️  Ignored ${broken.length} broken library entries (they drop or swap words): ${broken.map(e => `${e.term} → ${e.spoken}`).join(" · ")}`);
 
 const unused = Object.keys(spec.nouns ?? {}).filter(t => !scripts.some(s => s.nouns.some(n => n.term === t)));
 if (unused.length) console.warn(`\n⚠️  Nouns not found in any script: ${unused.join(", ")}`);

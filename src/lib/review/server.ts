@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import type { LibraryEntry, ReviewScript, ReviewSet } from "./types";
+import { localClient } from "./local-db.mjs";
 
 // Server-only helpers for the /review tool. Never import from client components.
 
@@ -15,7 +16,11 @@ export const clipPath = (scriptId: string, key: string) => `${scriptId}/${key}.p
 
 let client: SupabaseClient | null = null;
 
+// Local mode (npm run dev:local): data in review-local/ instead of Supabase, no passcode. Never in production.
+export const LOCAL_MODE = process.env.REVIEW_LOCAL === "1" && process.env.NODE_ENV !== "production";
+
 export function db(): SupabaseClient {
+    if (LOCAL_MODE) return localClient() as unknown as SupabaseClient;
     if (!client) {
         const url = process.env.SUPABASE_URL;
         const key = process.env.SUPABASE_SECRET_KEY;
@@ -39,6 +44,7 @@ export function passcodeMatches(input: string): boolean {
 }
 
 export async function isAuthed(): Promise<boolean> {
+    if (LOCAL_MODE) return true;
     const expected = process.env.REVIEW_PASSCODE;
     const token = (await cookies()).get(SESSION_COOKIE)?.value;
     if (!expected || !token) return false;

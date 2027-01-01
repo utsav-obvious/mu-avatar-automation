@@ -1,0 +1,835 @@
+{
+  "name": "C8 R2 – Set 1",
+  "filePrefix": "C8-R2-Set1",
+  "csv": "c8-R2-scripts/R2-Set-1.csv",
+  "rows": [
+    1,
+    30
+  ],
+  "_nouns": [
+    "spoken = sent by default; options = Fix-panel chips; the library wins over spoken unless \"override\": true.",
+    "Round 2 rule: Devanagari only for the word an English voice misreads (Indian person names, obscure Indian words in school names). Familiar names and everything around them stay English.",
+    "Few hyphenated respellings: they scored 5/21 in the listening test.",
+    "Overrides: Aditya (English was saved by one outlier reviewer; the next reviewer changed it back to आदित्य). Nikunj (Ni-kunj came from the same reviewer; plain Nikunj was kept)."
+  ],
+  "nouns": {
+    "Mayank": {
+      "kind": "person",
+      "spoken": "Mayank",
+      "options": [
+        "मयंक"
+      ]
+    },
+    "Sanskar": {
+      "kind": "person",
+      "spoken": "संस्कार",
+      "options": []
+    },
+    "Ananya": {
+      "kind": "person",
+      "spoken": "अनन्या",
+      "options": []
+    },
+    "Ayush": {
+      "kind": "person",
+      "spoken": "आयुष",
+      "options": []
+    },
+    "Harshit": {
+      "kind": "person",
+      "spoken": "हर्षित",
+      "options": []
+    },
+    "Amrit": {
+      "kind": "person",
+      "spoken": "अमृत",
+      "options": [
+        "अमरित"
+      ]
+    },
+    "Nikhil": {
+      "kind": "person",
+      "spoken": "निखिल",
+      "options": []
+    },
+    "Abhishek": {
+      "kind": "person",
+      "spoken": "अभिषेक",
+      "options": []
+    },
+    "Vaibhav": {
+      "kind": "person",
+      "spoken": "वैभव",
+      "options": []
+    },
+    "Ayushmaan": {
+      "kind": "person",
+      "spoken": "आयुष्मान",
+      "options": []
+    },
+    "Adya": {
+      "kind": "person",
+      "spoken": "आद्या",
+      "options": [
+        "अद्या"
+      ]
+    },
+    "Anoushka": {
+      "kind": "person",
+      "spoken": "अनुष्का",
+      "options": []
+    },
+    "Abhiraj": {
+      "kind": "person",
+      "spoken": "अभिराज",
+      "options": []
+    },
+    "Divanshi": {
+      "kind": "person",
+      "spoken": "दिवांशी",
+      "options": []
+    },
+    "Lokesh": {
+      "kind": "person",
+      "spoken": "लोकेश",
+      "options": []
+    },
+    "Divyansh": {
+      "kind": "person",
+      "spoken": "दिव्यांश",
+      "options": []
+    },
+    "Kritisha": {
+      "kind": "person",
+      "spoken": "कृतिशा",
+      "options": []
+    },
+    "Garima": {
+      "kind": "person",
+      "spoken": "गरिमा",
+      "options": []
+    },
+    "Sayesha": {
+      "kind": "person",
+      "spoken": "सायेशा",
+      "options": [
+        "सायशा"
+      ]
+    },
+    "Sidhi": {
+      "kind": "person",
+      "spoken": "सिद्धि",
+      "options": [
+        "सिधी"
+      ]
+    },
+    "Aditya": {
+      "kind": "person",
+      "spoken": "आदित्य",
+      "options": [],
+      "override": true
+    },
+    "Manushri": {
+      "kind": "person",
+      "spoken": "मनुश्री",
+      "options": []
+    },
+    "Radhika": {
+      "kind": "person",
+      "spoken": "राधिका",
+      "options": []
+    },
+    "Jayesh": {
+      "kind": "person",
+      "spoken": "जयेश",
+      "options": []
+    },
+    "Manya": {
+      "kind": "person",
+      "spoken": "मान्या",
+      "options": []
+    },
+    "Sukirti": {
+      "kind": "person",
+      "spoken": "सुकीर्ति",
+      "options": [
+        "सुकृति"
+      ]
+    },
+    "Pratham": {
+      "kind": "person",
+      "spoken": "प्रथम",
+      "options": []
+    },
+    "Saad": {
+      "kind": "person",
+      "spoken": "साद",
+      "options": [
+        "साअद"
+      ]
+    },
+    "Gaurav": {
+      "kind": "person",
+      "spoken": "गौरव",
+      "options": []
+    },
+    "Shiv": {
+      "kind": "person",
+      "spoken": "शिव",
+      "options": []
+    },
+    "Harsh": {
+      "kind": "person",
+      "spoken": "हर्ष",
+      "options": []
+    },
+    "Arjun": {
+      "kind": "person",
+      "spoken": "अर्जुन",
+      "options": []
+    },
+    "Vineeta": {
+      "kind": "person",
+      "spoken": "विनीता",
+      "options": []
+    },
+    "Vivek": {
+      "kind": "person",
+      "spoken": "विवेक",
+      "options": []
+    },
+    "Alka": {
+      "kind": "person",
+      "spoken": "अलका",
+      "options": []
+    },
+    "Sainath": {
+      "kind": "person",
+      "spoken": "साईनाथ",
+      "options": []
+    },
+    "Mehjabeen": {
+      "kind": "person",
+      "spoken": "महजबीन",
+      "options": [
+        "मेहजबीन"
+      ]
+    },
+    "Nikunj": {
+      "kind": "person",
+      "spoken": "Nikunj",
+      "options": [
+        "निकुंज"
+      ],
+      "override": true
+    },
+    "Subodh": {
+      "kind": "person",
+      "spoken": "सुबोध",
+      "options": []
+    },
+    "Gurneesh": {
+      "kind": "person",
+      "spoken": "गुरनीश",
+      "options": []
+    },
+    "Sri Venkateswara College": {
+      "kind": "org",
+      "spoken": "श्री वेंकटेश्वर College",
+      "options": []
+    },
+    "Shaheed Bhagat Singh College": {
+      "kind": "org",
+      "spoken": "शहीद भगत सिंह College",
+      "options": []
+    },
+    "Purwanchal Vidyamandir": {
+      "kind": "org",
+      "spoken": "पूर्वांचल विद्यामंदिर",
+      "options": []
+    },
+    "Ramanujan College": {
+      "kind": "org",
+      "spoken": "रामानुजन College",
+      "options": []
+    },
+    "The Srijan School": {
+      "kind": "org",
+      "spoken": "The सृजन School",
+      "options": []
+    },
+    "Banasthali University": {
+      "kind": "org",
+      "spoken": "बनस्थली University",
+      "options": []
+    },
+    "Maharaja Sawai Bhawani Singh School": {
+      "kind": "org",
+      "spoken": "महाराजा सवाई भवानी सिंह School",
+      "options": []
+    },
+    "Somaiya Vidyavihar": {
+      "kind": "org",
+      "spoken": "सोमैया विद्याविहार",
+      "options": []
+    },
+    "Shri Rama Bharti Public School": {
+      "kind": "org",
+      "spoken": "श्री रामा भारती Public School",
+      "options": []
+    },
+    "Bharat Mata Saraswati Bal Mandir": {
+      "kind": "org",
+      "spoken": "भारत माता सरस्वती बाल मंदिर",
+      "options": []
+    },
+    "Adarsh Hindi High School": {
+      "kind": "org",
+      "spoken": "आदर्श हिंदी High School",
+      "options": []
+    },
+    "BK Birla College": {
+      "kind": "org",
+      "spoken": "B K बिड़ला College",
+      "options": [
+        "B K Birla College"
+      ]
+    },
+    "Hassaram Rijhumal College": {
+      "kind": "org",
+      "spoken": "हासाराम रिझूमल College",
+      "options": []
+    },
+    "Brahma Shakti Public School": {
+      "kind": "org",
+      "spoken": "ब्रह्मा शक्ति Public School",
+      "options": []
+    },
+    "Vedic Sadhana Foundation": {
+      "kind": "org",
+      "spoken": "Vedic साधना Foundation",
+      "options": []
+    },
+    "Piramal": {
+      "kind": "org",
+      "spoken": "पिरामल",
+      "options": []
+    },
+    "Saish Bed & Bath": {
+      "kind": "org",
+      "spoken": "साईश Bed and Bath",
+      "options": [
+        "Saish Bed and Bath"
+      ]
+    },
+    "Jindal Global Business School": {
+      "kind": "org",
+      "spoken": "जिंदल Global Business School",
+      "options": []
+    },
+    "Manav Rachna International School": {
+      "kind": "org",
+      "spoken": "मानव रचना International School",
+      "options": []
+    },
+    "Ashoka University": {
+      "kind": "org",
+      "spoken": "अशोका University",
+      "options": []
+    },
+    "Kotak Mahindra Bank": {
+      "kind": "org",
+      "spoken": "कोटक महिंद्रा Bank",
+      "options": []
+    },
+    "Manipal University": {
+      "kind": "org",
+      "spoken": "मनिपाल University",
+      "options": []
+    },
+    "Delhi University": {
+      "kind": "org",
+      "options": [
+        "दिल्ली University"
+      ]
+    },
+    "Jai Hind College": {
+      "kind": "org",
+      "options": [
+        "जय हिंद College"
+      ]
+    },
+    "Galgotias College": {
+      "kind": "org",
+      "options": [
+        "गलगोटियाज़ College"
+      ]
+    },
+    "Punjab Engineering College": {
+      "kind": "org",
+      "options": [
+        "पंजाब Engineering College"
+      ]
+    },
+    "Symbiosis International University": {
+      "kind": "org",
+      "options": [
+        "सिम्बायोसिस International University"
+      ]
+    },
+    "NIT Durgapur": {
+      "kind": "org",
+      "spoken": "N I T Durgapur",
+      "options": [
+        "N I T दुर्गापुर"
+      ]
+    },
+    "DAV Public School": {
+      "kind": "org",
+      "spoken": "D A V Public School",
+      "options": []
+    },
+    "DAV Public": {
+      "kind": "org",
+      "spoken": "D A V Public",
+      "options": []
+    },
+    "Kalinga Nagar": {
+      "kind": "place",
+      "options": [
+        "कलिंग नगर"
+      ]
+    },
+    "Jaipur": {
+      "kind": "place",
+      "options": [
+        "जयपुर"
+      ]
+    },
+    "Noida": {
+      "kind": "place",
+      "options": [
+        "नोएडा"
+      ]
+    },
+    "Christ University": {
+      "kind": "org",
+      "options": [
+        "Kraist University"
+      ]
+    },
+    "Jaypee Institute": {
+      "kind": "org",
+      "options": [
+        "Jay Pee Institute",
+        "जेपी Institute"
+      ]
+    },
+    "St. Xavier's Collegiate School": {
+      "kind": "org",
+      "spoken": "Saint Xavier's Collegiate School",
+      "options": []
+    },
+    "St Joseph School": {
+      "kind": "org",
+      "spoken": "Saint Joseph School",
+      "options": []
+    },
+    "Xavier Institute of Engineering": {
+      "kind": "org",
+      "options": []
+    },
+    "Amity International School": {
+      "kind": "org",
+      "options": [
+        "एमिटी International School"
+      ]
+    },
+    "Somerville School": {
+      "kind": "org",
+      "options": []
+    },
+    "La Martiniere Girls College": {
+      "kind": "org",
+      "options": [
+        "La Martinyair Girls College"
+      ]
+    },
+    "Creane Memorial High School": {
+      "kind": "org",
+      "options": [
+        "Crane Memorial High School"
+      ]
+    },
+    "Mount Assisi School": {
+      "kind": "org",
+      "options": [
+        "Mount Asseesi School"
+      ]
+    },
+    "Loyola High School": {
+      "kind": "org",
+      "options": []
+    },
+    "Hope Hall Foundation School": {
+      "kind": "org",
+      "options": []
+    },
+    "Trident Public School": {
+      "kind": "org",
+      "options": []
+    },
+    "Colonel Brown Cambridge School": {
+      "kind": "org",
+      "options": [
+        "Kernel Brown Cambridge School"
+      ]
+    },
+    "Mother Mary’s School": {
+      "kind": "org",
+      "options": []
+    },
+    "Ryan International School": {
+      "kind": "org",
+      "options": []
+    },
+    "Reliance Foundation School": {
+      "kind": "org",
+      "options": []
+    },
+    "Girls High School and College": {
+      "kind": "org",
+      "options": []
+    },
+    "School of Scholars": {
+      "kind": "org",
+      "options": []
+    },
+    "MIT School of Engineering": {
+      "kind": "org",
+      "spoken": "M I T School of Engineering",
+      "options": []
+    },
+    "TP Global Creations": {
+      "kind": "org",
+      "spoken": "T P Global Creations",
+      "options": []
+    },
+    "ITC": {
+      "kind": "org",
+      "spoken": "I T C",
+      "options": []
+    },
+    "PepsiCo": {
+      "kind": "org",
+      "options": []
+    },
+    "Revisable AI": {
+      "kind": "org",
+      "options": [
+        "Revisable A I"
+      ]
+    },
+    "Deloitte": {
+      "kind": "org",
+      "options": []
+    },
+    "Cognex": {
+      "kind": "org",
+      "options": [
+        "Cog-nex"
+      ]
+    },
+    "Craya": {
+      "kind": "org",
+      "options": [
+        "Kraya",
+        "क्राया"
+      ]
+    },
+    "DBS Bank": {
+      "kind": "org",
+      "spoken": "D B S Bank",
+      "options": []
+    },
+    "PwC": {
+      "kind": "org",
+      "spoken": "P W C",
+      "options": []
+    },
+    "Cognizant": {
+      "kind": "org",
+      "options": []
+    },
+    "Appian": {
+      "kind": "org",
+      "options": []
+    },
+    "EY": {
+      "kind": "org",
+      "options": [
+        "E Y"
+      ]
+    },
+    "Tesign Consulting": {
+      "kind": "org",
+      "options": [
+        "Tee-sign Consulting",
+        "Te-zyne Consulting"
+      ]
+    },
+    "IAMAI": {
+      "kind": "org",
+      "spoken": "I A M A I",
+      "options": []
+    },
+    "Tata Technologies": {
+      "kind": "org",
+      "options": [
+        "टाटा Technologies"
+      ]
+    },
+    "Osel Devices": {
+      "kind": "org",
+      "options": [
+        "Oh-sel Devices"
+      ]
+    },
+    "Elkay Foods": {
+      "kind": "org",
+      "options": [
+        "L K Foods"
+      ]
+    },
+    "BOBA NEST": {
+      "kind": "org",
+      "spoken": "Boba Nest",
+      "options": []
+    },
+    "Urban Company": {
+      "kind": "org",
+      "options": []
+    },
+    "Bank of America": {
+      "kind": "org",
+      "options": []
+    },
+    "AU Small Finance Bank": {
+      "kind": "org",
+      "spoken": "A U Small Finance Bank",
+      "options": []
+    },
+    "Moonlit Prose PR": {
+      "kind": "org",
+      "spoken": "Moonlit Prose P R",
+      "options": []
+    },
+    "JIO-BP": {
+      "kind": "org",
+      "spoken": "Jio B P",
+      "options": [
+        "जियो B P"
+      ]
+    },
+    "Schbang Digital Solutions": {
+      "kind": "org",
+      "spoken": "Shbang Digital Solutions",
+      "options": [
+        "Sh-bang Digital Solutions"
+      ]
+    },
+    "CeraVe": {
+      "kind": "org",
+      "options": [
+        "Serra-vee"
+      ]
+    },
+    "La Roche-Posay": {
+      "kind": "org",
+      "options": [
+        "La Rosh Pozay"
+      ]
+    },
+    "Biluma": {
+      "kind": "org",
+      "options": [
+        "Bi-loo-ma"
+      ]
+    },
+    "Airbus": {
+      "kind": "org",
+      "options": []
+    },
+    "Grant Thornton": {
+      "kind": "org",
+      "options": []
+    },
+    "Alteryx": {
+      "kind": "org",
+      "options": [
+        "Alter-ix"
+      ]
+    },
+    "Paragon Instrumentation Engineers": {
+      "kind": "org",
+      "options": []
+    },
+    "Masters’ Union": {
+      "kind": "org",
+      "options": [
+        "Maasters Union"
+      ]
+    },
+    "VIT": {
+      "kind": "acronym",
+      "spoken": "V I T",
+      "options": []
+    },
+    "SRCC": {
+      "kind": "acronym",
+      "spoken": "S R C C",
+      "options": []
+    },
+    "DPS": {
+      "kind": "acronym",
+      "spoken": "D P S",
+      "options": []
+    },
+    "MSIT": {
+      "kind": "acronym",
+      "spoken": "M S I T",
+      "options": []
+    },
+    "TISS": {
+      "kind": "acronym",
+      "options": [
+        "Tiss",
+        "T I S S"
+      ]
+    },
+    "PGD": {
+      "kind": "acronym",
+      "spoken": "P G D",
+      "options": []
+    },
+    "MA": {
+      "kind": "acronym",
+      "spoken": "M A",
+      "options": []
+    },
+    "H.R. College": {
+      "kind": "org",
+      "spoken": "H R College",
+      "options": []
+    },
+    "BA LLB Honours": {
+      "kind": "acronym",
+      "spoken": "B A L L B Honours",
+      "options": []
+    },
+    "BCom Honours": {
+      "kind": "acronym",
+      "spoken": "B.Com Honours",
+      "options": [
+        "B Com Honours"
+      ]
+    },
+    "BTech": {
+      "kind": "acronym",
+      "spoken": "B.Tech",
+      "options": [
+        "B Tech"
+      ]
+    },
+    "B.Tech": {
+      "kind": "acronym",
+      "options": [
+        "B Tech"
+      ]
+    },
+    "CGPA": {
+      "kind": "acronym",
+      "options": [
+        "C G P A"
+      ]
+    },
+    "AI": {
+      "kind": "acronym",
+      "options": [
+        "A I"
+      ]
+    },
+    "RAG": {
+      "kind": "acronym",
+      "options": [
+        "R A G",
+        "rag"
+      ]
+    },
+    "ETL": {
+      "kind": "acronym",
+      "spoken": "E T L",
+      "options": []
+    },
+    "SDET": {
+      "kind": "acronym",
+      "spoken": "S D E T",
+      "options": []
+    },
+    "FMCG": {
+      "kind": "acronym",
+      "spoken": "F M C G",
+      "options": []
+    },
+    "B2B": {
+      "kind": "acronym",
+      "spoken": "B to B",
+      "options": []
+    },
+    "SQL": {
+      "kind": "acronym",
+      "spoken": "S Q L",
+      "options": [
+        "sequel"
+      ]
+    },
+    "PySpark": {
+      "kind": "other",
+      "spoken": "Pie Spark",
+      "options": [
+        "PySpark"
+      ]
+    },
+    "PowerBI": {
+      "kind": "other",
+      "spoken": "Power B I",
+      "options": []
+    },
+    "Power BI": {
+      "kind": "other",
+      "spoken": "Power B I",
+      "options": []
+    },
+    "IT consulting": {
+      "kind": "other",
+      "spoken": "I T consulting",
+      "options": []
+    },
+    "CEO": {
+      "kind": "acronym",
+      "options": [
+        "C E O"
+      ]
+    },
+    "Deals & Advisory": {
+      "kind": "other",
+      "spoken": "Deals and Advisory",
+      "options": []
+    },
+    "A320": {
+      "kind": "other",
+      "spoken": "A three twenty",
+      "options": []
+    }
+  }
+}
