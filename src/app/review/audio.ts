@@ -26,6 +26,7 @@ const HISS_DB = -50, HISS_ZCR = 0.2, HISS_REACH = 0.3;
 // before hiss detection have no mark and are rebuilt with the old trim, so patches keep every other sample.
 export const TRIM_VERSION = 2;
 const MAX_CONCURRENT = 5; // per browser; the ElevenLabs plan allows 15 across all reviewers
+const MAX_BACKGROUND = 4; // preparing the next script leaves a slot free, so a fix never waits behind it
 const CACHE_VERSION = "mlv2-pcm44100-v1"; // bump if model/voice/settings change
 
 // Splitting a delivered WAV: the gaps this tool inserts are digital silence (exact zeros) of at least
@@ -42,14 +43,15 @@ export class AuthError extends Error {}
 
 let active = 0;
 const waiting: (() => void)[] = [];
-async function acquire() {
-    if (active < MAX_CONCURRENT) { active++; return; }
-    await new Promise<void>(resolve => waiting.push(resolve));
+const waitingBackground: (() => void)[] = []; // served only when nobody is waiting in front of the screen
+async function acquire(background: boolean) {
+    if (active < (background ? MAX_BACKGROUND : MAX_CONCURRENT)) { active++; return; }
+    await new Promise<void>(resolve => (background ? waitingBackground : waiting).push(resolve));
 }
 function release() {
-    const next = waiting.shift();
-    if (next) next();
-    else active--;
+    active--;
+    const next = waiting.shift() ?? (active < MAX_BACKGROUND ? waitingBackground.shift() : undefined);
+    if (next) { active++; next(); }
 }
 
 // ---------- IndexedDB cache (best effort — the page works without it) ----------
@@ -125,12 +127,12 @@ export function scriptClipKeys(sentences: Sentence[]): Promise<string[]> {
     return Promise.all(requestsFor(sentences).map(clipKey));
 }
 
-export async function generateSentence(req: SentenceRequest): Promise<Int16Array> {
+export async function generateSentence(req: SentenceRequest, background = false): Promise<Int16Array> {
     const key = await clipKey(req);
     const cached = await cacheGet(key);
     if (cached) return new Int16Array(cached);
 
-    await acquire();
+    await acquire(background);
     try {
         for (let attempt = 0; ; attempt++) {
             const res = await fetch("/review/api/tts", {
@@ -529,7 +531,8 @@ export function isLoaded(script: ReviewScript): boolean {
     return loaded.has(scriptKey(script));
 }
 
-export function loadScriptAudio(script: ReviewScript, onProgress?: (done: number, total: number) => void): Promise<ScriptAudio> {
+/** `background`: prepared ahead of time — gives way to anything the reviewer is waiting for. */
+export function loadScriptAudio(script: ReviewScript, onProgress?: (done: number, total: number) => void, background = false): Promise<ScriptAudio> {
     const key = scriptKey(script);
     const existing = loaded.get(key);
     if (existing) {
@@ -547,9 +550,9 @@ export function loadScriptAudio(script: ReviewScript, onProgress?: (done: number
     const clipFor = async (req: SentenceRequest) => {
         if (stored.size) {
             const key = await clipKey(req);
-            if (stored.has(key)) return fetchStoredClip(script.id, key).catch(() => generateSentence(req));
+            if (stored.has(key)) return fetchStoredClip(script.id, key).catch(() => generateSentence(req, background));
         }
-        return generateSentence(req);
+        return generateSentence(req, background);
     };
     const promise = Promise.all(
         requestsFor(script.sentences).map(req =>

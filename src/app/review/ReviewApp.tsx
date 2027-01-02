@@ -19,9 +19,10 @@ const SPEEDS = [1, 1.25, 1.5];
 const AUTOPLAY_DELAY_MS = 1000;
 // Full-listen rule: a sentence counts as heard once this share of it has played without skipping.
 const HEARD_SHARE = 0.9;
-// Preparing the next script whenever one is opened spends credits before anyone listens. Off; instead,
-// Approve & download prepares the script that "Next script" opens (see approve()).
-const PREFETCH_NEXT_SCRIPT = false;
+// The script "Next script" opens is prepared once this share of the current one's sentences has been
+// heard, so it is ready by the time the reviewer approves. Listening, not opening or jumping to a sentence,
+// is the sign that they'll carry on, so looking through scripts or checking a flag spends no credits.
+const PREPARE_NEXT_AT = 0.5;
 
 const STATUS_STYLE: Record<ScriptStatus, { label: string; className: string }> = {
     pending: { label: "Pending", className: "bg-slate-800 text-slate-400 border-slate-700" },
@@ -246,7 +247,7 @@ export default function ReviewApp({
     // Approved scripts don't generate audio unless the reviewer asks (Download again / Reopen).
     const shouldLoad = !!activeScript && (statuses[activeScript.id] !== "approved" || audioUnlocked === activeScript.id);
 
-    // Generate (or fetch from cache) the active script's audio, then (optionally) prepare the next script.
+    // Generate (or fetch from cache) the active script's audio.
     useEffect(() => {
         if (!activeScript || !shouldLoad) return;
         let cancelled = false;
@@ -262,14 +263,6 @@ export default function ReviewApp({
                     pendingDownloadRef.current = null;
                     saveFile(result.url, downloadName(sets.find(s => s.id === activeScript.set_id), activeScript));
                 }
-                if (!PREFETCH_NEXT_SCRIPT) return;
-                const siblings = allScripts.filter(s => s.set_id === activeScript.set_id);
-                const next = siblings.slice(siblings.indexOf(activeScript) + 1).find(s => statuses[s.id] !== "approved" && !isLoaded(s));
-                if (next) {
-                    loadScriptAudio(next)
-                        .then(() => setReady(prev => new Set(prev).add(next.id)))
-                        .catch(() => {});
-                }
             })
             .catch(err => {
                 if (cancelled) return;
@@ -277,7 +270,7 @@ export default function ReviewApp({
                 else setError(err instanceof Error ? err.message : "Audio generation failed.");
             });
         return () => { cancelled = true; };
-        // statuses is read for prefetch only; re-running on status changes would reset playback.
+        // statuses is only read once the audio is there; re-running on status changes would reset playback.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeScript, shouldLoad, retryKey, allScripts, handleAuthError]);
 
@@ -693,8 +686,24 @@ export default function ReviewApp({
             .filter(s => statuses[s.id] !== "approved")
         : [];
     const nextUnapproved = upcoming.find(s => !openFlags(s).length) ?? upcoming[0];
+    // Not a flagged one: that waits for a check, perhaps by someone else.
+    const scriptToPrepare = nextUnapproved && !openFlags(nextUnapproved).length ? nextUnapproved : undefined;
     const activeFlags = activeScript ? openFlags(activeScript) : [];
     const flaggedScripts = setScripts.filter(s => openFlags(s).length > 0);
+
+    const prepareScript = (script: ReviewScript) => {
+        if (isLoaded(script)) return; // ready, or on its way
+        loadScriptAudio(script, undefined, true)
+            .then(() => setReady(prev => new Set(prev).add(script.id)))
+            .catch(() => {}); // opening it retries and shows any error
+    };
+
+    const prepareNow = !!audio && !approved && heardCount > 0 && heardCount >= PREPARE_NEXT_AT * shownSentences.length;
+    useEffect(() => {
+        if (prepareNow && scriptToPrepare) prepareScript(scriptToPrepare);
+        // Keyed on the script, not its object identity: once per script is enough, and approve() is the backstop.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [prepareNow, scriptToPrepare?.id]);
 
     const approve = async () => {
         if (!activeScript || !audio) return;
@@ -708,15 +717,10 @@ export default function ReviewApp({
             override(script.id, { full_listen: null });
             logChange(script, [{ action: "approve", sentence_index: null }]);
             setPatch({ scriptId: script.id, base: approvedAudio, sentences: script.sentences, changed: [] });
-            // Prepare the script "Next script" opens, so it plays as soon as the reviewer gets there.
-            // Not a flagged one: that waits for a check, perhaps by someone else.
-            const next = nextUnapproved && !openFlags(nextUnapproved).length ? nextUnapproved : undefined;
-            if (next && !isLoaded(next)) {
-                loadScriptAudio(next)
-                    .then(() => setReady(prev => new Set(prev).add(next.id)))
-                    .catch(() => {}); // opening it retries and shows any error
-            }
-            toast.success(`${script.student_name} approved and downloaded${next ? ` · preparing ${next.student_name}` : ""}`);
+            // Usually prepared already, halfway through this script; this covers approving before that.
+            const next = scriptToPrepare;
+            if (next) prepareScript(next);
+            toast.success(`${script.student_name} approved and downloaded${next ? (ready.has(next.id) ? ` · ${next.student_name} is ready` : ` · preparing ${next.student_name}`) : ""}`);
             // Keep the exact clips, so a later fix regenerates only the changed sentence.
             storeClips(script.id, script.sentences, approvedAudio.clips, script.stored_clips ?? [])
                 .then(async keys => {
