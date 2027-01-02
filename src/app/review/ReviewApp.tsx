@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import { AlertCircle, ArrowRight, Check, CheckCircle2, ChevronDown, ChevronUp, CircleDot, CircleHelp, Download, FileAudio, Flag, Headphones, Loader2, MessageSquare, Pause, Pencil, Play, RotateCcw, Trash2, Type, Undo2, Wand2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ChangeLogEntry, FlagReason, LibraryEntry, ReviewScript, ReviewSet, ScriptStatus, Sentence } from "@/lib/review/types";
-import { confirmFullListen, flagSentence, logChanges, markInReview, saveLibraryEntry, savePatch, saveSentences, setScriptStatus, setStoredClips } from "./actions";
-import { audioFromDelivered, AuthError, fitToOriginal, hasStoredAudio, isLoaded, loadScriptAudio, loadStoredAudio, parseWav, requestsFor, storeClips, TRIM_VERSION, withFreshUrl, type ScriptAudio } from "./audio";
+import { approvedClips, confirmFullListen, flagSentence, logChanges, markInReview, saveLibraryEntry, savePatch, saveSentences, setScriptStatus, setStoredClips } from "./actions";
+import { audioFromDelivered, AuthError, cachedClips, fitToOriginal, hasStoredAudio, isLoaded, loadScriptAudio, loadStoredAudio, matchesUploaded, parseWav, requestsFor, storeClips, TRIM_VERSION, withFreshUrl, type ScriptAudio } from "./audio";
 import FixPanel, { type TakeInfo } from "./FixPanel";
 import Guide, { guideSeen } from "./Guide";
 import { FlagForm, FlagNote, flagText } from "./SentenceFlag";
@@ -128,6 +128,26 @@ function subscribeReviewer(listener: () => void) {
     return () => { reviewerListeners.delete(listener); };
 }
 
+// Scripts approved in this browser whose audio isn't fully saved on the server yet. Kept across reloads, so
+// an upload cut off by closing the tab is finished the next time this browser opens the page.
+const UNSAVED_KEY = "review-unsaved-approvals";
+function readUnsaved(): string[] {
+    try {
+        const ids = JSON.parse(localStorage.getItem(UNSAVED_KEY) ?? "[]");
+        return Array.isArray(ids) ? ids : [];
+    } catch {
+        return [];
+    }
+}
+function markUnsaved(id: string, unsaved: boolean) {
+    try {
+        const others = readUnsaved().filter(x => x !== id);
+        localStorage.setItem(UNSAVED_KEY, JSON.stringify(unsaved ? [...others, id] : others));
+    } catch {
+        // storage blocked — the clips already on the server still identify this browser's copy
+    }
+}
+
 const formatTime = (t: number) => `${Math.floor(t / 60)}:${Math.floor(t % 60).toString().padStart(2, "0")}`;
 
 export default function ReviewApp({
@@ -173,6 +193,13 @@ export default function ReviewApp({
     const [audioUnlocked, setAudioUnlocked] = useState<string | null>(null); // approved script allowed to load audio
     const mainRef = useRef<HTMLElement>(null);
     const pendingDownloadRef = useRef<string | null>(null);
+    // Scripts approved in this tab: their delivered audio is still in memory, so reopening reuses it even
+    // while the clips are uploading (that takes a while, and reopening seconds after approving is common).
+    const approvedHereRef = useRef<Set<string>>(new Set());
+    const storingRef = useRef<Map<string, Promise<string[] | null>>>(new Map()); // clip uploads in progress, per script → stored keys
+    const [storingCount, setStoringCount] = useState(0);
+    const findingRef = useRef<Map<string, Promise<void>>>(new Map()); // approved audio being looked for, per script
+    const [looked, setLooked] = useState<Set<string>>(() => new Set()); // approved scripts already looked up
     const reviewer = useSyncExternalStore(subscribeReviewer, readReviewer, () => null); // null until hydrated
     const [nameDraft, setNameDraft] = useState("");
 
@@ -210,6 +237,10 @@ export default function ReviewApp({
     const shownSentences = (patching ? patch!.sentences : activeScript?.sentences) ?? [];
     const storedLoading = approved && !audio && !!activeScript?.stored_clips?.length
         && !storedFailed.has(activeScript.id) && audioUnlocked !== activeScript.id;
+
+    // Approved, but this page doesn't know of saved audio: look before asking for the WAV.
+    const looking = approved && !audio && !activeScript?.stored_clips?.length
+        && !looked.has(activeScript.id) && audioUnlocked !== activeScript.id;
 
     const listenRequired = !!activeScript?.full_listen && !!audio;
     const heardCount = shownSentences.filter((_, i) => heard.has(i)).length;
@@ -299,13 +330,99 @@ export default function ReviewApp({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeId, storedLoading, hasAudio, handleAuthError]);
 
-    // An unsaved patch exists only in this tab.
+    // Uploads a script's approved clips, then records them. Resolves to their keys, or null if it failed.
+    const storeApproved = useCallback((script: ReviewScript, clips: (Int16Array | null)[]): Promise<string[] | null> => {
+        // After a quick reopen and second approval, wait for the first upload, or it would finish last and win.
+        const previous = storingRef.current.get(script.id) ?? Promise.resolve(null);
+        setStoringCount(n => n + 1);
+        const storing = previous
+            .then(latest => storeClips(script.id, script.sentences, clips, latest ?? script.stored_clips ?? []))
+            .then(async keys => {
+                const sentences = await setStoredClips(script.id, keys, TRIM_VERSION);
+                setOverrides(prev => ({ ...prev, [script.id]: { ...prev[script.id], stored_clips: keys, sentences } }));
+                markUnsaved(script.id, false);
+                return keys;
+            })
+            .catch(err => {
+                if (err instanceof AuthError) handleAuthError();
+                else toast.warning(`${script.student_name}'s approved audio isn't saved yet — reload this page to try again, and keep the downloaded WAV.`);
+                return null;
+            })
+            .finally(() => {
+                setStoringCount(n => n - 1);
+                if (storingRef.current.get(script.id) === storing) storingRef.current.delete(script.id);
+            });
+        storingRef.current.set(script.id, storing);
+        return storing;
+    }, [handleAuthError]);
+
+    // Approved audio this page doesn't have: saved after the page loaded, or an upload that was cut off and
+    // can be finished from this browser's copy. Never generates.
+    const findApproved = useCallback((script: ReviewScript): Promise<void> => {
+        const running = findingRef.current.get(script.id);
+        if (running) return running;
+        const finding = (async () => {
+            if (await storingRef.current.get(script.id)) return; // saved by this tab a moment ago
+            const saved = await approvedClips(script.id);
+            if (!saved) return;
+            const { stored_clips, sentences, uploaded } = saved;
+            if (stored_clips.length) {
+                setOverrides(prev => ({ ...prev, [script.id]: { ...prev[script.id], stored_clips, sentences } }));
+                return;
+            }
+            const clips = await cachedClips(sentences);
+            if (!clips) return;
+            if (!readUnsaved().includes(script.id) && !(await matchesUploaded(script.id, sentences, clips, uploaded))) return;
+            await storeApproved({ ...script, sentences, stored_clips: [] }, clips);
+        })().finally(() => findingRef.current.delete(script.id));
+        findingRef.current.set(script.id, finding);
+        return finding;
+    }, [storeApproved]);
+
     useEffect(() => {
-        if (!unsavedPatch) return;
+        if (!activeScript || !looking) return;
+        let cancelled = false;
+        const script = activeScript;
+        (async () => {
+            // Approved in this tab: the audio is still in memory, even while it uploads.
+            if (approvedHereRef.current.has(script.id) && isLoaded(script)) {
+                const result = await loadScriptAudio(script);
+                if (cancelled) return;
+                setAudio(result);
+                setPatch({ scriptId: script.id, base: result, sentences: script.sentences, changed: [] });
+                return;
+            }
+            await findApproved(script);
+        })()
+            .catch(err => { if (err instanceof AuthError) handleAuthError(); })
+            .finally(() => { if (!cancelled) setLooked(prev => new Set(prev).add(script.id)); });
+        return () => { cancelled = true; };
+        // Keyed on the script, not its object identity: one look per opening is enough.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeId, looking, findApproved, handleAuthError]);
+
+    // Once per page load: finish uploads this browser didn't complete. Only the browser that holds every clip
+    // gets past the first check, so nobody else's page does any work.
+    const resumedRef = useRef(false);
+    useEffect(() => {
+        if (resumedRef.current) return;
+        resumedRef.current = true;
+        (async () => {
+            for (const script of scripts) {
+                if (script.status !== "approved" || script.stored_clips?.length) continue;
+                if (await cachedClips(script.sentences)) await findApproved(script);
+            }
+        })().catch(err => { if (err instanceof AuthError) handleAuthError(); });
+    }, [scripts, findApproved, handleAuthError]);
+
+    // An unsaved patch, and approved clips still uploading, exist only in this tab.
+    const leavingLosesWork = unsavedPatch || storingCount > 0;
+    useEffect(() => {
+        if (!leavingLosesWork) return;
         const warn = (e: BeforeUnloadEvent) => e.preventDefault();
         window.addEventListener("beforeunload", warn);
         return () => window.removeEventListener("beforeunload", warn);
-    }, [unsavedPatch]);
+    }, [leavingLosesWork]);
 
     // Counts only continuous playback: pauses and jumps (any step over 0.5 s) aren't listening.
     const trackListening = useCallback((a: ScriptAudio, t: number) => {
@@ -721,16 +838,10 @@ export default function ReviewApp({
             const next = scriptToPrepare;
             if (next) prepareScript(next);
             toast.success(`${script.student_name} approved and downloaded${next ? (ready.has(next.id) ? ` · ${next.student_name} is ready` : ` · preparing ${next.student_name}`) : ""}`);
-            // Keep the exact clips, so a later fix regenerates only the changed sentence.
-            storeClips(script.id, script.sentences, approvedAudio.clips, script.stored_clips ?? [])
-                .then(async keys => {
-                    const sentences = await setStoredClips(script.id, keys, TRIM_VERSION);
-                    override(script.id, { stored_clips: keys, sentences });
-                })
-                .catch(err => {
-                    if (err instanceof AuthError) return handleAuthError();
-                    toast.warning("Approved and downloaded, but the audio couldn't be stored — patching this script later will need the downloaded WAV.");
-                });
+            approvedHereRef.current.add(script.id);
+            // Keep the exact clips, so anyone can play this version and a later fix regenerates only its sentence.
+            markUnsaved(script.id, true);
+            void storeApproved(script, approvedAudio.clips);
         } catch {
             toast.error("Downloaded, but couldn't mark the script approved — try again.");
         } finally {
@@ -745,8 +856,10 @@ export default function ReviewApp({
         setFixPrefill(null);
         setStatusBusy(true);
         try {
-            // Without stored clips every sentence is regenerated and may differ from the delivered file.
-            const regenerated = !(await hasStoredAudio(script).catch(() => false));
+            // With neither the audio approved in this tab nor stored clips, every sentence is regenerated
+            // and may differ from the delivered file.
+            const inMemory = approvedHereRef.current.has(id) && isLoaded(script);
+            const regenerated = !inMemory && !(await hasStoredAudio(script).catch(() => false));
             const listen = await setScriptStatus(id, "in_review", regenerated
                 ? { reason: "Reopened after approval — every sentence was regenerated.", by: reviewer || "unknown" }
                 : undefined);
@@ -925,7 +1038,7 @@ export default function ReviewApp({
                 <Button
                     size="sm"
                     variant="outline"
-                    disabled={(!audio && shouldLoad && !error) || storedLoading}
+                    disabled={(!audio && shouldLoad && !error) || storedLoading || looking}
                     title={audio ? undefined : "Regenerates every sentence (uses ElevenLabs credits)"}
                     onClick={() => {
                         if (audio) {
@@ -1185,6 +1298,11 @@ export default function ReviewApp({
                                         <span className="flex-1">{error}</span>
                                         <Button size="sm" variant="outline" onClick={retry}><RotateCcw className="w-4 h-4" />Retry</Button>
                                     </div>
+                                ) : looking ? (
+                                    <div className="flex items-center gap-2 text-sm text-slate-400">
+                                        <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+                                        Looking for the approved audio…
+                                    </div>
                                 ) : !audio && storedLoading ? (
                                     <div className="space-y-2">
                                         <div className="flex items-center gap-2 text-sm text-slate-400">
@@ -1200,8 +1318,8 @@ export default function ReviewApp({
                                         <div className="flex items-start gap-3">
                                             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                                             <p className="flex-1 text-slate-300">
-                                                Approved. To listen or patch it without regenerating, upload the WAV that was downloaded
-                                                for this script — a fix then replaces only that sentence.
+                                                Approved, but its audio wasn’t fully saved, so it can’t play here yet. It saves itself when the
+                                                person who approved it opens this page in the same browser. Or upload the WAV they downloaded.
                                             </p>
                                         </div>
                                         <label

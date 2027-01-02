@@ -27,6 +27,7 @@ const HISS_DB = -50, HISS_ZCR = 0.2, HISS_REACH = 0.3;
 export const TRIM_VERSION = 2;
 const MAX_CONCURRENT = 5; // per browser; the ElevenLabs plan allows 15 across all reviewers
 const MAX_BACKGROUND = 4; // preparing the next script leaves a slot free, so a fix never waits behind it
+const MAX_UPLOADS = 3; // approved clips stored at the same time
 const CACHE_VERSION = "mlv2-pcm44100-v1"; // bump if model/voice/settings change
 
 // Splitting a delivered WAV: the gaps this tool inserts are digital silence (exact zeros) of at least
@@ -163,9 +164,13 @@ const clipUrl = (scriptId: string, key: string) =>
 async function fetchStoredClip(scriptId: string, key: string): Promise<Int16Array> {
     const cached = await cacheGet(key);
     if (cached) return new Int16Array(cached);
-    const res = await fetch(clipUrl(scriptId, key));
-    if (res.status === 401) throw new AuthError("Session expired.");
-    if (!res.ok) throw new Error(`Couldn't load the approved audio (${res.status}).`);
+    let res = await fetch(clipUrl(scriptId, key)).catch(() => null);
+    if (!res?.ok && res?.status !== 401) { // a dropped connection or a busy moment: once more
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        res = await fetch(clipUrl(scriptId, key)).catch(() => null);
+    }
+    if (res?.status === 401) throw new AuthError("Session expired.");
+    if (!res?.ok) throw new Error(`Couldn't load the approved audio (${res?.status ?? "offline"}).`);
     const buffer = await res.arrayBuffer();
     await cachePut(key, buffer);
     return new Int16Array(buffer);
@@ -197,17 +202,55 @@ export async function storeClips(scriptId: string, sentences: Sentence[], clips:
     const keys = await scriptClipKeys(sentences);
     const have = new Set(alreadyStored);
     const missing = keys.map((k, i) => [k, clips[i]] as const).filter(([k]) => !have.has(k));
-    for (const [key, pcm] of missing) {
+    const upload = async ([key, pcm]: readonly [string, Int16Array | null]) => {
         if (!pcm) throw new Error("A sentence's audio isn't available to store.");
-        const res = await fetch(clipUrl(scriptId, key), {
-            method: "PUT",
-            headers: { "Content-Type": "application/octet-stream" },
-            body: new Blob([pcm.slice().buffer]),
-        });
-        if (res.status === 401) throw new AuthError("Session expired.");
-        if (!res.ok) throw new Error(`Couldn't store the audio (${res.status}).`);
-    }
+        const body = new Blob([pcm.slice().buffer]);
+        for (let attempt = 0; ; attempt++) {
+            const res = await fetch(clipUrl(scriptId, key), {
+                method: "PUT",
+                headers: { "Content-Type": "application/octet-stream" },
+                body,
+            }).catch(() => null); // network drop
+            if (res?.ok) return;
+            if (res?.status === 401) throw new AuthError("Session expired.");
+            if (attempt >= 3) throw new Error(`Couldn't store the audio (${res?.status ?? "offline"}).`);
+            await new Promise(r => setTimeout(r, 1000 * 2 ** attempt));
+        }
+    };
+    // A few at a time: one by one took about 30 s a script.
+    const queue = [...missing];
+    await Promise.all(Array.from({ length: MAX_UPLOADS }, async () => {
+        for (let clip = queue.shift(); clip; clip = queue.shift()) await upload(clip);
+    }));
     return keys;
+}
+
+/** Every sentence's clip from this browser's cache, or null if any is missing. Never generates. */
+export async function cachedClips(sentences: Sentence[]): Promise<Int16Array[] | null> {
+    const clips: Int16Array[] = [];
+    for (const key of await scriptClipKeys(sentences)) {
+        const cached = await cacheGet(key);
+        if (!cached) return null;
+        clips.push(new Int16Array(cached));
+    }
+    return clips;
+}
+
+/**
+ * Are these the clips that were approved? The same text can sound different when another browser generated
+ * it, so the clips that did reach the server (`uploaded`) must match byte for byte, and there must be one.
+ */
+export async function matchesUploaded(scriptId: string, sentences: Sentence[], clips: Int16Array[], uploaded: string[]): Promise<boolean> {
+    const keys = await scriptClipKeys(sentences);
+    const check = keys.map((key, i) => [key, clips[i]] as const).filter(([key]) => uploaded.includes(key));
+    const same = await Promise.all(check.map(async ([key, clip]) => {
+        const res = await fetch(clipUrl(scriptId, key));
+        if (res.status === 401) throw new AuthError("Session expired.");
+        if (!res.ok) return false;
+        const stored = new Int16Array(await res.arrayBuffer());
+        return stored.length === clip.length && stored.every((v, i) => v === clip[i]);
+    }));
+    return same.length > 0 && same.every(Boolean);
 }
 
 // ---------- trimming ----------
@@ -545,12 +588,13 @@ export function loadScriptAudio(script: ReviewScript, onProgress?: (done: number
     let done = 0;
     const total = script.sentences.length;
     onProgress?.(0, total);
-    // A reopened script reuses the clips stored at approval; only changed sentences are generated.
+    // A reopened script reuses the clips stored at approval; only changed sentences are generated. If a stored
+    // clip won't load, fail (the page offers Retry): a new take here would slip in without a full listen.
     const stored = new Set(script.stored_clips ?? []);
     const clipFor = async (req: SentenceRequest) => {
         if (stored.size) {
             const key = await clipKey(req);
-            if (stored.has(key)) return fetchStoredClip(script.id, key).catch(() => generateSentence(req, background));
+            if (stored.has(key)) return fetchStoredClip(script.id, key);
         }
         return generateSentence(req, background);
     };

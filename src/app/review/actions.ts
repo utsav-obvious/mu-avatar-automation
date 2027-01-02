@@ -265,6 +265,22 @@ async function replaceStoredClips(scriptId: string, keys: string[]): Promise<voi
     }
 }
 
+// What is saved of an approved script right now: the page's copy can be older than the upload, and an
+// upload that stopped halfway leaves files in the bucket that stored_clips doesn't list.
+export async function approvedClips(scriptId: string): Promise<{ stored_clips: string[]; sentences: Sentence[]; uploaded: string[] } | null> {
+    await requireAuth();
+    const { data, error } = await db().from("scripts").select("status, stored_clips, sentences").eq("id", scriptId).single();
+    if (error) throw error;
+    if (data.status !== "approved") return null;
+    const { data: objects, error: listError } = await db().storage.from(AUDIO_BUCKET).list(scriptId, { limit: 1000 });
+    if (listError) throw listError;
+    return {
+        stored_clips: (data.stored_clips as string[] | null) ?? [],
+        sentences: data.sentences as Sentence[],
+        uploaded: objects.map(o => o.name.replace(/\.pcm$/, "")),
+    };
+}
+
 // Called after an approval's clips are uploaded: the script can now be patched without regenerating.
 // Also stamps every sentence with the trim the approved file was made with (none from a client older
 // than hiss detection), so the stored clips rebuild that file exactly. Returns the stamped sentences.

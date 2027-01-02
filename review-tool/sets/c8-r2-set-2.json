@@ -1,0 +1,673 @@
+{
+  "name": "C8 R2 – Set 2",
+  "filePrefix": "C8-R2-Set2",
+  "csv": "c8-R2-scripts/R2-Set-2-Finance.csv",
+  "nounsFrom": "c8-r2-nouns.json",
+  "_nouns": [
+    "Client sheet tab: SET 2 (Finance). Not assigned to a reviewer yet.",
+    "Only names new in this set; shared R2 spellings come from c8-r2-nouns.json, and the library wins over both."
+  ],
+  "nouns": {
+    "Nekhil": {
+      "kind": "person",
+      "spoken": "नेखिल",
+      "options": [
+        "निखिल"
+      ]
+    },
+    "Ipsa": {
+      "kind": "person",
+      "spoken": "इप्सा",
+      "options": []
+    },
+    "Hemansh": {
+      "kind": "person",
+      "spoken": "हेमांश",
+      "options": []
+    },
+    "Shubhangi": {
+      "kind": "person",
+      "spoken": "शुभांगी",
+      "options": []
+    },
+    "Harun": {
+      "kind": "person",
+      "spoken": "हारून",
+      "options": []
+    },
+    "Arhan": {
+      "kind": "person",
+      "spoken": "अरहान",
+      "options": [
+        "अर्हान"
+      ]
+    },
+    "Sakshi": {
+      "kind": "person",
+      "spoken": "साक्षी",
+      "options": []
+    },
+    "Aaron": {
+      "kind": "person",
+      "spoken": "Aaron",
+      "options": [
+        "Air-un"
+      ]
+    },
+    "Jhanvi": {
+      "kind": "person",
+      "spoken": "जाह्नवी",
+      "options": [
+        "झानवी"
+      ]
+    },
+    "Lakshya": {
+      "kind": "person",
+      "spoken": "लक्ष्य",
+      "options": []
+    },
+    "Manav": {
+      "kind": "person",
+      "spoken": "मानव",
+      "options": []
+    },
+    "Vishnu": {
+      "kind": "person",
+      "spoken": "विष्णु",
+      "options": []
+    },
+    "Mahi": {
+      "kind": "person",
+      "spoken": "माही",
+      "options": []
+    },
+    "Aarati": {
+      "kind": "person",
+      "spoken": "आरती",
+      "options": []
+    },
+    "Kushal": {
+      "kind": "person",
+      "spoken": "कुशल",
+      "options": []
+    },
+    "Raajvunsh": {
+      "kind": "person",
+      "spoken": "राजवंश",
+      "options": []
+    },
+    "Saibhav": {
+      "kind": "person",
+      "spoken": "सैभव",
+      "options": []
+    },
+    "Chirag": {
+      "kind": "person",
+      "spoken": "चिराग",
+      "options": []
+    },
+    "Devarshi": {
+      "kind": "person",
+      "spoken": "देवर्षि",
+      "options": []
+    },
+    "Tanishka": {
+      "kind": "person",
+      "spoken": "तनिष्का",
+      "options": []
+    },
+    "Arshiya": {
+      "kind": "person",
+      "spoken": "अर्शिया",
+      "options": []
+    },
+    "Srijan": {
+      "kind": "person",
+      "spoken": "सृजन",
+      "options": []
+    },
+    "Tushhar": {
+      "kind": "person",
+      "spoken": "तुषार",
+      "options": []
+    },
+    "Gargi": {
+      "kind": "person",
+      "spoken": "गार्गी",
+      "options": []
+    },
+    "Siva Teja": {
+      "kind": "person",
+      "spoken": "शिवा तेजा",
+      "options": [
+        "सिवा तेजा"
+      ]
+    },
+    "Akshaj": {
+      "kind": "person",
+      "spoken": "अक्षज",
+      "options": []
+    },
+    "Aryman": {
+      "kind": "person",
+      "spoken": "आर्यमन",
+      "options": [
+        "आर्यमान"
+      ]
+    },
+    "Varnit": {
+      "kind": "person",
+      "spoken": "वर्णित",
+      "options": []
+    },
+    "Shreyas": {
+      "kind": "person",
+      "spoken": "श्रेयस",
+      "options": []
+    },
+    "Raghav": {
+      "kind": "person",
+      "spoken": "राघव",
+      "options": []
+    },
+    "Kushagra": {
+      "kind": "person",
+      "spoken": "कुशाग्र",
+      "options": []
+    },
+    "Raman": {
+      "kind": "person",
+      "spoken": "रमन",
+      "options": []
+    },
+    "Jeetesh": {
+      "kind": "person",
+      "spoken": "जीतेश",
+      "options": []
+    },
+    "Saksham": {
+      "kind": "person",
+      "spoken": "सक्षम",
+      "options": []
+    },
+    "Kirtika": {
+      "kind": "person",
+      "spoken": "कीर्तिका",
+      "options": []
+    },
+    "Shahrukh": {
+      "kind": "person",
+      "spoken": "शाहरुख",
+      "options": []
+    },
+    "Tarun": {
+      "kind": "person",
+      "spoken": "तरुण",
+      "options": []
+    },
+    "Tarun Kehair": {
+      "kind": "person",
+      "spoken": "तरुण केहैर",
+      "options": [
+        "तरुण Kehair",
+        "तरुण खैर"
+      ]
+    },
+    "Pranav": {
+      "kind": "person",
+      "spoken": "प्रणव",
+      "options": []
+    },
+    "Nitesh": {
+      "kind": "person",
+      "spoken": "नितेश",
+      "options": []
+    },
+    "Nitesh Kumar": {
+      "kind": "person",
+      "spoken": "नितेश कुमार",
+      "options": [
+        "नितेश Kumar"
+      ]
+    },
+    "Venkateshwar Global School": {
+      "kind": "org",
+      "spoken": "वेंकटेश्वर Global School",
+      "options": []
+    },
+    "Shree Balaji School Dress": {
+      "kind": "org",
+      "spoken": "श्री बालाजी School Dress",
+      "options": []
+    },
+    "Gourav Garg and Company": {
+      "kind": "org",
+      "spoken": "गौरव गर्ग and Company",
+      "options": []
+    },
+    "Swami Shraddhanand College": {
+      "kind": "org",
+      "spoken": "स्वामी श्रद्धानंद College",
+      "options": []
+    },
+    "Bharathi Cement": {
+      "kind": "org",
+      "spoken": "भारती Cement",
+      "options": []
+    },
+    "Rajagiri Christu Jayanthi Public School": {
+      "kind": "org",
+      "spoken": "राजगिरि क्रिस्तु जयंती Public School",
+      "options": []
+    },
+    "Motilal Oswal": {
+      "kind": "org",
+      "spoken": "मोतीलाल ओसवाल",
+      "options": []
+    },
+    "Srishakthi International School of Studies": {
+      "kind": "org",
+      "spoken": "श्रीशक्ति International School of Studies",
+      "options": []
+    },
+    "DAV Sushil Kedia Vishwa Bharati School": {
+      "kind": "org",
+      "spoken": "D A V सुशील केडिया विश्व भारती School",
+      "options": [
+        "D A V Sushil Kedia Vishwa Bharati School"
+      ]
+    },
+    "Shriram Finance": {
+      "kind": "org",
+      "spoken": "श्रीराम Finance",
+      "options": []
+    },
+    "Kotak Private": {
+      "kind": "org",
+      "spoken": "कोटक Private",
+      "options": []
+    },
+    "Sarjan Architects": {
+      "kind": "org",
+      "spoken": "सर्जन Architects",
+      "options": []
+    },
+    "The Tribhuvan School": {
+      "kind": "org",
+      "spoken": "The त्रिभुवन School",
+      "options": []
+    },
+    "Karmaveer Bhaurao Patil College": {
+      "kind": "org",
+      "spoken": "कर्मवीर भाऊराव पाटिल College",
+      "options": []
+    },
+    "Prayag Sangeet Samiti": {
+      "kind": "org",
+      "spoken": "प्रयाग संगीत समिति",
+      "options": []
+    },
+    "Kathak": {
+      "kind": "org",
+      "spoken": "कथक",
+      "options": []
+    },
+    "Vidyashilp Academy": {
+      "kind": "org",
+      "spoken": "विद्याशिल्प Academy",
+      "options": []
+    },
+    "Grihum Housing Finance": {
+      "kind": "org",
+      "spoken": "गृहम Housing Finance",
+      "options": []
+    },
+    "KKR Gowtham School": {
+      "kind": "org",
+      "spoken": "K K R गौतम School",
+      "options": [
+        "K K R Gowtham School"
+      ]
+    },
+    "Dyal Singh College": {
+      "kind": "org",
+      "spoken": "दयाल सिंह College",
+      "options": []
+    },
+    "OP Jindal University": {
+      "kind": "org",
+      "spoken": "O P जिंदल University",
+      "options": [
+        "O P Jindal University"
+      ]
+    },
+    "Sri Aurobindo College": {
+      "kind": "org",
+      "spoken": "श्री अरबिंदो College",
+      "options": []
+    },
+    "Apeejay School": {
+      "kind": "org",
+      "spoken": "एपीजे School",
+      "options": [
+        "A P J School"
+      ]
+    },
+    "Abhyasa International Residential School": {
+      "kind": "org",
+      "spoken": "अभ्यासा International Residential School",
+      "options": [
+        "अभ्यास International Residential School"
+      ]
+    },
+    "Nareshveer Enterprises": {
+      "kind": "org",
+      "spoken": "नरेशवीर Enterprises",
+      "options": []
+    },
+    "Salwan Public School": {
+      "kind": "org",
+      "spoken": "सलवान Public School",
+      "options": []
+    },
+    "The Bhawanipur Education Society College": {
+      "kind": "org",
+      "spoken": "The भवानीपुर Education Society College",
+      "options": []
+    },
+    "IGNOU": {
+      "kind": "org",
+      "spoken": "इग्नू",
+      "options": [
+        "Ig-noo",
+        "I G N O U"
+      ]
+    },
+    "ICFAI University": {
+      "kind": "org",
+      "spoken": "इक्फाई University",
+      "options": [
+        "Ik-fai University",
+        "I C F A I University"
+      ]
+    },
+    "Mangalore": {
+      "kind": "org",
+      "options": [
+        "मंगलूरु"
+      ]
+    },
+    "The Sirsa School": {
+      "kind": "org",
+      "options": [
+        "The सिरसा School"
+      ]
+    },
+    "Nirmal Public School": {
+      "kind": "org",
+      "options": [
+        "निर्मल Public School"
+      ]
+    },
+    "Vora Ventures": {
+      "kind": "org",
+      "options": [
+        "वोरा Ventures"
+      ]
+    },
+    "Nahar International School": {
+      "kind": "org",
+      "options": [
+        "नाहर International School"
+      ]
+    },
+    "Candor International School": {
+      "kind": "org",
+      "options": [
+        "Can-dor International School"
+      ]
+    },
+    "Pawar Public School": {
+      "kind": "org",
+      "options": [
+        "पवार Public School"
+      ]
+    },
+    "Teleperformance": {
+      "kind": "org",
+      "options": [
+        "Tele Performance"
+      ]
+    },
+    "Indair Travels": {
+      "kind": "org",
+      "options": [
+        "Ind-air Travels"
+      ]
+    },
+    "MetLife": {
+      "kind": "org",
+      "options": [
+        "Met Life"
+      ]
+    },
+    "Wienerberger": {
+      "kind": "org",
+      "options": [
+        "Veener-berger"
+      ]
+    },
+    "Aegis": {
+      "kind": "org",
+      "options": [
+        "Ee-jis"
+      ]
+    },
+    "Karan Public School": {
+      "kind": "org",
+      "options": [
+        "करण Public School"
+      ]
+    },
+    "Osmania University": {
+      "kind": "org",
+      "options": [
+        "उस्मानिया University"
+      ]
+    },
+    "Etica Wealth": {
+      "kind": "org",
+      "options": [
+        "Ethica Wealth"
+      ]
+    },
+    "Ahlcon International School": {
+      "kind": "org",
+      "options": [
+        "Alcon International School"
+      ]
+    },
+    "Mayten Capital": {
+      "kind": "org",
+      "options": [
+        "May-ten Capital"
+      ]
+    },
+    "Positex Group": {
+      "kind": "org",
+      "options": [
+        "Pozi-tex Group"
+      ]
+    },
+    "Sequent Investments": {
+      "kind": "org",
+      "options": [
+        "See-quent Investments"
+      ]
+    },
+    "Schneider Electric": {
+      "kind": "org",
+      "options": [
+        "Shnyder Electric"
+      ]
+    },
+    "Acuity Analytics": {
+      "kind": "org",
+      "options": []
+    },
+    "LTI Infotech": {
+      "kind": "acronym",
+      "spoken": "L T I Infotech",
+      "options": []
+    },
+    "Race2Cloud": {
+      "kind": "acronym",
+      "spoken": "Race to Cloud",
+      "options": []
+    },
+    "MIS": {
+      "kind": "acronym",
+      "spoken": "M I S",
+      "options": []
+    },
+    "Narayana EM High School": {
+      "kind": "acronym",
+      "spoken": "Narayana E M High School",
+      "options": [
+        "नारायणा E M High School"
+      ]
+    },
+    "Dr. Paws": {
+      "kind": "acronym",
+      "spoken": "Doctor Paws",
+      "options": []
+    },
+    "CA Intermediate": {
+      "kind": "acronym",
+      "spoken": "C A Intermediate",
+      "options": []
+    },
+    "Mastercamp": {
+      "kind": "acronym",
+      "spoken": "Master camp",
+      "options": []
+    },
+    "Scripbox": {
+      "kind": "acronym",
+      "spoken": "Scrip Box",
+      "options": []
+    },
+    "Podar World School": {
+      "kind": "acronym",
+      "spoken": "Po-daar World School",
+      "options": [
+        "पोदार World School"
+      ]
+    },
+    "Harness DSA": {
+      "kind": "acronym",
+      "spoken": "Harness D S A",
+      "options": []
+    },
+    "REVA University": {
+      "kind": "acronym",
+      "spoken": "Reva University",
+      "options": [
+        "रेवा University"
+      ]
+    },
+    "Mody Institute": {
+      "kind": "acronym",
+      "spoken": "Modi Institute",
+      "options": [
+        "मोदी Institute"
+      ]
+    },
+    "ESG": {
+      "kind": "acronym",
+      "spoken": "E S G",
+      "options": []
+    },
+    "HR College": {
+      "kind": "acronym",
+      "spoken": "H R College",
+      "options": []
+    },
+    "CFI": {
+      "kind": "acronym",
+      "spoken": "C F I",
+      "options": []
+    },
+    "DIPE Institute": {
+      "kind": "acronym",
+      "spoken": "D I P E Institute",
+      "options": [
+        "Dipe Institute"
+      ]
+    },
+    "CII": {
+      "kind": "acronym",
+      "spoken": "C I I",
+      "options": []
+    },
+    "RMS International School": {
+      "kind": "acronym",
+      "spoken": "R M S International School",
+      "options": []
+    },
+    "NVIDIA": {
+      "kind": "acronym",
+      "spoken": "Nvidia",
+      "options": [
+        "En-vidia"
+      ]
+    },
+    "IIM": {
+      "kind": "acronym",
+      "spoken": "I I M",
+      "options": []
+    },
+    "NM College": {
+      "kind": "acronym",
+      "spoken": "N M College",
+      "options": []
+    },
+    "FLAME University": {
+      "kind": "acronym",
+      "spoken": "Flame University",
+      "options": []
+    },
+    "DCB Bank": {
+      "kind": "acronym",
+      "spoken": "D C B Bank",
+      "options": []
+    },
+    "GLS University": {
+      "kind": "acronym",
+      "spoken": "G L S University",
+      "options": []
+    },
+    "BOP": {
+      "kind": "acronym",
+      "spoken": "B O P",
+      "options": []
+    },
+    "KKDG": {
+      "kind": "acronym",
+      "spoken": "K K D G",
+      "options": []
+    },
+    "and IT through": {
+      "kind": "acronym",
+      "spoken": "and I T through",
+      "options": []
+    },
+    "MBA": {
+      "kind": "acronym",
+      "spoken": "MBA",
+      "options": [
+        "M B A"
+      ]
+    }
+  }
+}
